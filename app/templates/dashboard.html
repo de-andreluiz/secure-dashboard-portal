@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboards Empresa Cliente</title>
+    <!-- Registrar Service Worker no início -->
+    <script nonce="{{ request.csp_nonce }}">
+        // Bloquear DevTools via teclas
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'F12' || 
+                (e.ctrlKey && e.shiftKey && (e.key === 'I' || e.key === 'J')) || 
+                (e.ctrlKey && e.key === 'U')) {
+                e.preventDefault();
+                return false;
+            }
+        });
+    </script>
+    
+    <!-- Service Worker com fallbacks robustos -->
+    <script src="{{ url_for('static', filename='js/sw-register.js') }}" nonce="{{ request.csp_nonce }}"></script>
+    {% if config.get('ENV') == 'production' %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='dist/css/tailwind.min.css') }}">
+    {% else %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='dist/css/tailwind.css') }}">
+    {% endif %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/custom-fonts.css') }}">
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+    
+    <link rel="icon" href="{{ url_for('static', filename='img/icons/logo.webp') }}" type="image/webp">
+
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; frame-src https://app.powerbi.com https://*.analysis.windows.net 'self'; script-src 'self' 'unsafe-inline' 'nonce-{{ request.csp_nonce }}' https://code.jquery.com https://cdn.jsdelivr.net https://*.powerbi.com https://*.microsoft.com https://*.analysis.windows.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https://*.powerbi.com https://*.microsoft.com https://*.analysis.windows.net https://fonts.googleapis.com https://fonts.gstatic.com https://*.gstatic.com; connect-src 'self' https://*.powerbi.com https://*.microsoft.com https://*.analysis.windows.net;">
+    
+    <style>
+        @font-face {
+            font-family: 'Material Icons';
+            font-style: normal;
+            font-weight: 400;
+            src: url(https://fonts.gstatic.com/s/materialicons/v140/flUhRq6tzZclQEJ-Vdg-IuiaDsNc.woff2) format('woff2');
+        }
+
+        body {
+            background-image: url('/static/img/Background.webp');
+            background-size: 100% 100%;
+            background-position: center;
+            background-repeat: no-repeat;
+            background-attachment: fixed;
+        }
+
+        .no-dashboards-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 400px;
+            padding: 2rem;
+        }
+        
+        .no-dashboards-card {
+            background-color: white;
+            border-radius: 0.5rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            padding: 2rem;
+            text-align: center;
+            max-width: 500px;
+            width: 100%;
+        }
+
+        .header-buttons {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .btn-configuracao,
+        .btn-logout {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 8px;
+            border-radius: 4px;
+            transition: all 0.3s ease;
+        }
+
+        .btn-configuracao:hover,
+        .btn-logout:hover {
+            background-color: rgba(0, 0, 0, 0.05);
+            transform: scale(1.05);
+            transition: all 0.15s ease;
+        }
+
+        .btn-refresh {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 8px;
+            padding: 8px;
+            border-radius: 4px;
+            transition: background-color 0.15s ease;
+            color: #2563eb;
+        }
+
+        .btn-refresh:hover {
+            background-color: rgba(37, 99, 235, 0.1);
+        }
+
+        .btn-refresh .material-icons {
+            font-size: 24px;
+        }
+
+        .config-icon,
+        .logout-icon {
+            width: 24px;
+            height: 24px;
+            object-fit: contain;
+        }
+
+        /* Animações removidas para carregamento mais rápido */
+        .dashboard-header {
+            animation: none;
+            padding: 1rem 1.5rem;
+        }
+        
+        .dashboard-container {
+            padding: 2rem 0 0.75rem 0;
+        }
+
+        .dashboard-card {
+            animation: none;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            padding: 1rem;
+        }
+
+        .dashboard-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1);
+        }
+
+        .card-icon {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin-bottom: 0.75rem;
+            height: 60px;
+        }
+
+        .card-icon img {
+            max-height: 60px;
+            width: auto;
+            max-width: 100%;
+            object-fit: contain;
+        }
+
+        .cards-container {
+            display: grid;
+            gap: 1.25rem;
+            padding: 1.25rem;
+            animation: none;
+        }
+
+        .user-greeting {
+            animation: none;
+        }
+
+        .btn-primary {
+            background-color: #1D4ED8;
+            color: white;
+            font-weight: 500;
+            padding: 0.4rem 0.875rem;
+            border-radius: 0.375rem;
+            text-align: center;
+            text-decoration: none;
+            display: inline-block;
+            transition: background-color 0.15s ease;
+            border: none;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+            cursor: pointer;
+            font-size: 0.875rem;
+        }
+
+        .btn-primary:active {
+            transform: translateY(0);
+        }
+
+        .btn-construction {
+            background-color: #90caf9 !important;
+            color: #424242 !important;
+            font-weight: 500;
+            opacity: 0.9;
+            border: 1px solid #64b5f6;
+            pointer-events: none;
+            cursor: default;
+        }
+
+        .btn-construction:hover {
+            opacity: 1;
+            background-color: #90caf9 !important;
+            transform: none !important;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1) !important;
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+            }
+            to {
+                opacity: 1;
+            }
+        }
+
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .error-container {
+            animation: shake 0.5s ease-in-out;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            75% { transform: translateX(10px); }
+        }
+
+        .material-icons {
+            font-family: 'Material Icons';
+            font-weight: normal;
+            font-style: normal;
+            font-size: 24px;
+            line-height: 1;
+            letter-spacing: normal;
+            text-transform: none;
+            display: inline-block;
+            white-space: nowrap;
+            word-wrap: normal;
+            direction: ltr;
+            font-feature-settings: 'liga';
+            -webkit-font-feature-settings: 'liga';
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .dashboard-tooltip {
+            position: absolute;
+            top: -60px;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 4px;
+            font-size: 14px;
+            z-index: 1000;
+            white-space: nowrap;
+            animation: fadeIn 0.3s ease-out;
+        }
+        
+        .dashboard-tooltip:after {
+            content: '';
+            position: absolute;
+            bottom: -8px;
+            left: 50%;
+            transform: translateX(-50%);
+            border-width: 8px 8px 0;
+            border-style: solid;
+            border-color: rgba(0, 0, 0, 0.8) transparent transparent;
+        }
+        
+        .tooltip-content {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-direction: column;
+        }
+        
+        .dashboard-card {
+            position: relative;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translate(-50%, -10px); }
+            to { opacity: 1; transform: translate(-50%, 0); }
+        }
+        
+        .animate-spin {
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <div class="dashboard-container">
+        <div class="dashboard-header">
+            <h1 class="font-display text-xl text-gray-800">Seus dashboards disponíveis</h1>
+            {% if nome_usuario %}
+            <div class="user-greeting">
+                <p class="text-base">Olá, {{ nome_usuario|e }}</p>
+            </div>
+            {% endif %}
+            
+            {% if is_admin %}
+            <div class="header-buttons">
+                <a href="{{ url_for('configuracao') }}" class="btn-configuracao" title="Configurações">
+                    <img src="{{ url_for('static', filename='img/icons/conf-icon.webp') }}" alt="Configurações" class="config-icon">
+                </a>
+                <a href="{{ url_for('logout') }}" class="btn-logout" title="Sair">
+                    <img src="{{ url_for('static', filename='img/icons/logout-icon.webp') }}" alt="Sair" class="logout-icon">
+                </a>
+            </div>
+            {% else %}
+            <div class="header-buttons">
+                <a href="{{ url_for('logout') }}" class="btn-logout" title="Sair">
+                    <img src="{{ url_for('static', filename='img/icons/logout-icon.webp') }}" alt="Sair" class="logout-icon">
+                </a>
+            </div>
+            {% endif %}
+        </div>
+
+        {% if error %}
+        <div class="error-container">
+            <span class="material-icons mr-2">error</span>
+            <span class="flex-grow">{{ error }}</span>
+        </div>
+        {% endif %}
+
+        {% if dashboards and dashboards|length > 0 %}
+        <div class="cards-container">
+            {% for dashboard in dashboards %}
+                <div class="dashboard-card" data-dashboard="{{ dashboard.codigo }}">
+                    <div class="card-icon">
+                        <img src="{{ url_for('static', filename='img/icons/' + dashboard.codigo|lower + '-icon.webp') }}" alt="Ícone {{ dashboard.nome }}" class="max-w-full max-h-full">
+                    </div>
+                    <h3 class="font-display text-lg text-gray-800 mb-3 text-center">{{ dashboard.nome|e }}</h3>
+                    {% if dashboard.url %}
+                    <a href="{{ url_for('acessar_dashboard', codigo=dashboard.codigo) }}" class="btn-primary">Acessar Relatório</a>
+                    {% else %}
+                    <a href="#" class="btn-primary btn-construction cursor-not-allowed">Em Construção</a>
+                    {% endif %}
+                </div>
+            {% endfor %}
+        </div>
+        {% else %}
+            {% if no_access %}
+            <div class="no-dashboards-container">
+                <div class="no-dashboards-card">
+                    <div class="text-center mb-10">
+                        
+                        <img src="{{ url_for('static', filename='img/icons/user-icon.webp') }}" alt="Usuário" class="w-16 h-16 mx-auto mb-1">
+                        <h2 class="text-2xl font-bold text-gray-800 mb-4">Sem acesso aos dashboards</h2>
+                        <p class="text-lg text-gray-600 mb-8">Você não possui acesso a nenhum dashboard no momento. Entre em contato com o administrador do sistema para solicitar acesso.</p>
+                        <a href="mailto:suporte@exemplo.com?subject=Solicita%C3%A7%C3%A3o%20de%20Acesso%20-%20Dashboard%20Empresa%20Cliente" 
+                        class="inline-flex items-center px-6 py-3 border border-transparent text-base font-medium rounded-md shadow-sm text-white bg-blue-600 hover:bg-blue-700">
+                            <img src="{{ url_for('static', filename='img/icons/mail-icon.webp') }}" alt="Email" class="w-5 h-5 mr-2"> Solicitar acesso
+                        </a>
+                    </div>
+                    <div class="text-center mt-12">
+                        <a href="{{ url_for('logout') }}" class="flex items-center justify-center text-gray-600 hover:text-gray-900">
+                            <img src="{{ url_for('static', filename='img/icons/logout-icon.webp') }}" alt="Sair" class="w-10 h-10 mr-2">
+                            <span>Sair</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+            {% else %}
+            <div class="no-dashboards">
+                <p class="text-xl font-light">Nenhum dashboard disponível no momento.</p>
+            </div>
+            {% endif %}
+        {% endif %}
+    </div>
+
+    <div style="display:none;" aria-hidden="true">
+        <div id="js-protection-data" data-protected="true" data-timestamp="{{ request.csp_nonce }}"></div>
+    </div>
+    
+    <script nonce="{{ request.csp_nonce }}">
+    document.addEventListener('DOMContentLoaded', function() {
+        const dashboardCards = document.querySelectorAll('.dashboard-card');
+        
+        dashboardCards.forEach(card => {
+            const codigo = card.getAttribute('data-dashboard');
+            const accessButton = card.querySelector('.btn-primary');
+            
+            if (accessButton && !accessButton.classList.contains('btn-construction')) {
+                const href = accessButton.getAttribute('href');
+                if (!href.includes('/acessar_dashboard/')) {
+                    accessButton.setAttribute('href', '/acessar_dashboard/' + codigo);
+                }
+            }
+        });
+    });
+    </script>
+    
+    <script src="{{ url_for('static', filename='js/jquery-3.6.0.min.js') }}" defer nonce="{{ request.csp_nonce }}"></script>
+    {% if config.get('ENV') == 'production' %}
+    <script src="{{ url_for('static', filename='dist/js/scripts.min.js') }}" defer nonce="{{ request.csp_nonce }}"></script>
+    {% else %}
+    <script src="{{ url_for('static', filename='js/scripts.js') }}" defer nonce="{{ request.csp_nonce }}"></script>
+    {% endif %}
+    <script src="{{ url_for('static', filename='dist/js/integrity_check.min.js') }}" defer nonce="{{ request.csp_nonce }}"></script>
+    
+    <script defer nonce="{{ request.csp_nonce }}">
+        (function() {
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', initProtection);
+            } else {
+                setTimeout(initProtection, 100);
+            }
+            
+            function initProtection() {
+                try {
+                    const originalGetOwnPropertyDescriptor = Object.getOwnPropertyDescriptor;
+                    Object.getOwnPropertyDescriptor = function(obj, prop) {
+                        if (obj === document && prop === 'scripts') {
+                            return { configurable: true, enumerable: false };
+                        }
+                        return originalGetOwnPropertyDescriptor(obj, prop);
+                    };
+                    
+                    const tags = document.getElementsByTagName('script');
+                    for (let i = 0; i < tags.length; i++) {
+                        Object.defineProperty(tags[i], 'src', {
+                            get: function() {
+                                return this.getAttribute('src');
+                            },
+                            set: function(val) {
+                                return this.setAttribute('src', val);
+                            },
+                            configurable: false
+                        });
+                    }
+                } catch(e) {}
+            }
+        })();
+    </script>
+    
+    <script src="{{ url_for('static', filename='dist/js/integrity_guard.min.js') }}" defer nonce="{{ request.csp_nonce }}"></script>
+    
+    <script src="{{ url_for('static', filename='dist/js/monitor_security.min.js') }}" defer nonce="{{ request.csp_nonce }}"></script>
+    
+    <div id="security-alert" aria-live="assertive" class="fixed bottom-4 right-4 z-50"></div>
+</body>
+</html>

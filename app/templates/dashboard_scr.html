@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script nonce="{{ request.csp_nonce }}">
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'F12' || 
+                (e.ctrlKey && e.shiftKey && (e.key === 'I' || e.key === 'J')) || 
+                (e.ctrlKey && e.key === 'U')) {
+                e.preventDefault();
+                return false;
+            }
+        });
+        
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('{{ url_for("static", filename="js/sw.min.js") }}')
+            .then(function() {
+            })
+            .catch(function() {
+            });
+        }
+    </script>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; frame-src 'self' https://*.powerbi.com https://powerbi.com https://*.microsoft.com https://*.analysis.windows.net; script-src 'self' 'unsafe-inline' 'nonce-{{ request.csp_nonce }}' https://*.powerbi.com https://*.microsoft.com https://*.analysis.windows.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://*.powerbi.com https://*.microsoft.com https://*.analysis.windows.net;">
+    <title>Empresa Cliente - {{ dashboard_nome }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='dist/css/tailwind.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/custom-fonts.css') }}">
+    <link href="{{ url_for('static', filename='fonts/material-icons.css') }}" rel="stylesheet">
+    <link rel="icon" href="{{ url_for('static', filename='img/icons/logo.webp') }}" type="image/webp">
+    
+    <script src="{{ url_for('static', filename='js/jquery-3.6.0.min.js') }}" nonce="{{ request.csp_nonce }}"></script>
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            overflow: hidden;
+        }
+        .dashboard-container-full {
+            height: 100vh;
+            width: 100vw;
+            position: relative;
+            overflow: hidden;
+        }
+        .dashboard-header {
+            padding: 12px 16px;
+            background-color: #fff;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 10;
+            animation: slideDown 0.5s ease-out;
+        }
+        .back-button {
+            display: flex;
+            align-items: center;
+            color: #4b5563;
+            text-decoration: none;
+            transition: all 0.3s ease;
+        }
+        .back-button:hover {
+            transform: translateX(-5px);
+        }
+        .back-button .material-icons {
+            margin-right: 8px;
+            transition: transform 0.3s ease;
+        }
+        .back-button:hover .material-icons {
+            transform: translateX(-3px);
+        }
+        .fullscreen-iframe {
+            width: 100%;
+            height: calc(100vh - 58px);
+            border: none;
+            opacity: 0;
+            animation: fadeIn 0.5s ease-out 0.3s forwards;
+        }
+        .loading-container {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            z-index: 5;
+            opacity: 0;
+            animation: pulseIn 1s ease-out infinite;
+        }
+        @keyframes pulseIn {
+            0% { opacity: 0.4; transform: translate(-50%, -50%) scale(0.95); }
+            50% { opacity: 0.8; transform: translate(-50%, -50%) scale(1.05); }
+            100% { opacity: 0.4; transform: translate(-50%, -50%) scale(0.95); }
+        }
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+            }
+            to {
+                opacity: 1;
+            }
+        }
+        * {
+            -webkit-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
+            user-select: none;
+        }
+        .access-denied {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #fff;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            font-family: 'HelveticaLocal', sans-serif;
+            animation: fadeIn 0.5s ease-out;
+        }
+        .access-denied h2 {
+            margin-bottom: 20px;
+            font-size: 24px;
+            color: #b91c1c;
+            animation: slideDown 0.5s ease-out 0.2s both;
+        }
+        .access-denied p {
+            margin-bottom: 30px;
+            font-size: 16px;
+            animation: slideDown 0.5s ease-out 0.4s both;
+        }
+        .access-denied button {
+            padding: 10px 20px;
+            background-color: #3b82f6;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: all 0.3s ease;
+            animation: slideDown 0.5s ease-out 0.6s both;
+        }
+        .access-denied button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        .access-denied button:active {
+            transform: translateY(0);
+        }
+    </style>
+    <script nonce="{{ request.csp_nonce }}">
+    try {
+        if (window.localStorage) {
+            localStorage.setItem('allowPowerBICookies', 'true');
+            localStorage.setItem('PowerBIAI', 'true');
+            localStorage.setItem('ai_session', 'true');
+            localStorage.setItem('cookietest', 'true');
+        }
+        
+        const isProd = document.documentElement.hasAttribute('data-environment-production') || 
+                      window.location.hostname !== 'localhost';
+        
+        let sameSiteValue;
+        if (isProd) {
+            sameSiteValue = 'Strict';
+        } else {
+            sameSiteValue = window.location.protocol === 'https:' ? 'None' : 'Lax';
+        }
+        
+        const secureFlag = window.location.protocol === 'https:' ? '; Secure' : '';
+        
+        const cookies = [
+            "allowThirdPartyCookies=true",
+            "PowerBIAI=true",
+            "ai_session=true",
+            "cookietest=true",
+            "ARRAffinity=true",
+            "ARRAffinitySameSite=true",
+            "WFESessionId=true"
+        ];
+        
+        cookies.forEach(cookie => {
+            document.cookie = `${cookie}; SameSite=${sameSiteValue}${secureFlag}; path=/`;
+            
+            if (window.location.protocol === 'https:' && !isProd) {
+                document.cookie = `${cookie}; SameSite=None; Secure; Partitioned; path=/`;
+            }
+        });
+    } catch (e) {
+        console.warn("Não foi possível configurar cookies:", e);
+    }
+
+    (function() {
+        try {
+            const originalXHR = window.XMLHttpRequest;
+            window.XMLHttpRequest = function() {
+                const xhr = new originalXHR();
+                return xhr;
+            };
+        } catch (e) {
+            console.warn("Erro ao configurar XMLHttpRequest:", e);
+        }
+        
+        try {
+            const mensagensParaFiltrar = [
+                "partitioned storage",
+                "powerbi.com",
+                "analysis.windows.net"
+            ];
+
+            ['log', 'warn', 'error', 'info'].forEach(metodo => {
+                const original = console[metodo];
+                console[metodo] = function(...args) {
+                    return original.apply(console, args);
+                };
+            });
+        } catch (e) {
+            console.warn("Erro ao configurar console:", e);
+        }
+    })();
+    
+    let devToolsOpen = false;
+    let reloading = false;
+
+    function detectDevTools() {
+        return false;
+    }
+
+    function blockDevTools() {
+        console.warn("DevTools detectado");
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        const observer = new MutationObserver(function(mutations) {
+            mutations.forEach(function(mutation) {
+                if (mutation.type === 'attributes' || mutation.type === 'childList') {
+                    sanitizeElements(document.body);
+                }
+            });
+        });
+        
+        observer.observe(document.body, {
+            attributes: true,
+            childList: true,
+            subtree: true
+        });
+        
+        window.addEventListener('keydown', function(e) {
+            if (e.key === 'F12' || 
+                (e.ctrlKey && e.shiftKey && e.key === 'I') || 
+                (e.ctrlKey && e.key === 'U') ||
+                (e.ctrlKey && e.key === 'S')) {
+                e.preventDefault();
+                blockDevTools();
+                return false;
+            }
+        });
+        
+        document.addEventListener('contextmenu', function(e) {
+            e.preventDefault();
+            return false;
+        });
+        
+        document.addEventListener('copy', function(e) {
+            e.preventDefault();
+            return false;
+        });
+        
+        setInterval(detectDevTools, 500);
+        
+        function sanitizeElements(root) {
+            const elementsWithSrc = root.querySelectorAll('[src*="powerbi.com"], [href*="powerbi.com"], [data-src*="powerbi.com"]');
+            elementsWithSrc.forEach(function(el) {
+                if (el.hasAttribute('src')) {
+                    el.setAttribute('data-original-hidden', 'true');
+                    el.setAttribute('src', '/resource/sanitized-content');
+                }
+                if (el.hasAttribute('href')) {
+                    el.setAttribute('href', '/resource/sanitized-content');
+                }
+                if (el.hasAttribute('data-src')) {
+                    el.setAttribute('data-src', '/resource/sanitized-content');
+                }
+            });
+            
+            const scripts = root.querySelectorAll('script:not([src])');
+            scripts.forEach(function(script) {
+                if (script.textContent.includes('powerbi.com') || script.textContent.includes('analysis.windows.net')) {
+                    script.textContent = script.textContent
+                        .replace(/https:\/\/app\.powerbi\.com\/[^\s"')]+/g, '/resource/sanitized-content')
+                        .replace(/https:\/\/[^\s"')]*analysis\.windows\.net[^\s"')]+/g, '/resource/sanitized-content');
+                }
+            });
+        }
+    });
+    </script>
+</head>
+<body class="bg-white">
+    <div class="dashboard-container-full">
+        <div class="dashboard-header">
+            <a class="back-button" href="{{ url_for('dashboard') }}">
+                <span class="material-icons">arrow_back</span>
+                <span class="font-medium">Voltar para Seleção</span>
+            </a>
+            <h2 class="font-display text-xl text-gray-800">{{ dashboard_nome|e }}</h2>
+        </div>
+        <!-- Iframe que carrega diretamente o proxy -->
+        <iframe 
+            id="powerbiFrame"
+            class="fullscreen-iframe"
+            data-dashboard-codigo="{{ dashboard_codigo }}"
+            src="{{ url_for('powerbi_proxy', codigo=dashboard_codigo) }}" 
+            title="{{ dashboard_nome|e }}"
+            allowfullscreen="true"
+            frameborder="0"
+            importance="high"
+            loading="eager"
+            sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation allow-storage-access-by-user-activation"
+            referrerpolicy="no-referrer-when-downgrade"
+        ></iframe>
+    </div>
+    
+    <!-- A tag escondida para evitar análise -->
+    <div style="display:none;" aria-hidden="true">
+        <div id="js-protection-data" data-protected="true" data-timestamp="{{ request.csp_nonce }}"></div>
+    </div>
+    
+    <script src="{{ url_for('static', filename='dist/js/integrity_check.min.js') }}" nonce="{{ request.csp_nonce }}"></script>
+    
+    <!-- Script de proteção adicional -->
+    <script nonce="{{ request.csp_nonce }}">
+        // Proteção adicional
+        (function() {
+            // Ocultar recursos JavaScript do DevTools
+            const originalGetOwnPropertyDescriptor = Object.getOwnPropertyDescriptor;
+            Object.getOwnPropertyDescriptor = function(obj, prop) {
+                if (obj === document && prop === 'scripts') {
+                    return { configurable: true, enumerable: false };
+                }
+                return originalGetOwnPropertyDescriptor(obj, prop);
+            };
+            
+            // Ocultar scripts na árvore do DOM
+            const tags = document.getElementsByTagName('script');
+            for (let i = 0; i < tags.length; i++) {
+                Object.defineProperty(tags[i], 'src', {
+                    get: function() {
+                        return this.getAttribute('src');
+                    },
+                    set: function(val) {
+                        return this.setAttribute('src', val);
+                    },
+                    configurable: false
+                });
+            }
+            
+            // Detectar e bloquear ferramentas de depuração
+            setInterval(function() {
+                try {
+                    function getDebuggerStatus() {
+                        let start = performance.now();
+                        debugger;
+                        let end = performance.now();
+                        return (end - start) > 100;
+                    }
+                    
+                    if (getDebuggerStatus()) {
+                        console.clear();
+                        window.location.reload();
+                    }
+                } catch(e) {}
+            }, 1000);
+        })();
+    </script>
+    
+    <!-- Script de guarda de integridade -->
+    <script src="{{ url_for('static', filename='dist/js/integrity_guard.min.js') }}" nonce="{{ request.csp_nonce }}"></script>
+    
+    <!-- Monitor de segurança -->
+    <script src="{{ url_for('static', filename='dist/js/monitor_security.min.js') }}" nonce="{{ request.csp_nonce }}"></script>
+    
+    <div id="security-alert" aria-live="assertive" class="fixed bottom-4 right-4 z-50"></div>
+</body>
+</html> 

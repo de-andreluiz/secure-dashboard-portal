@@ -1,0 +1,1407 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Configurações</title>
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <script nonce="{{ request.csp_nonce }}">
+        (function() {
+            var token = "{{ csrf_token() }}";
+            if (token) {
+                document.cookie = "X-CSRFToken=" + token + "; path=/; SameSite=Lax";
+            }
+        })();
+    </script>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'nonce-{{ request.csp_nonce }}'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self';">
+    
+    <script nonce="{{ request.csp_nonce }}">
+        window._originalJQueryFn = null;
+        
+        document.addEventListener('DOMContentLoaded', function() {
+            if (window.jQuery) {
+                window._originalJQueryFn = window.jQuery.fn.init;
+                
+                setTimeout(function() {
+                    try {
+                        jQuery('form').off();
+                        
+                        const originalOn = jQuery.fn.on;
+                        jQuery.fn.on = function(event) {
+                            if (this.is('form') && (event === 'submit' || arguments[0] === 'submit')) {
+                                return this;
+                            }
+                            return originalOn.apply(this, arguments);
+                        };
+                        
+                        const originalAjaxSetup = jQuery.ajaxSetup;
+                        jQuery.ajaxSetup = function() {
+                            if (arguments[0] && arguments[0].beforeSend) {
+                                delete arguments[0].beforeSend;
+                            }
+                            return originalAjaxSetup.apply(this, arguments);
+                        };
+                    } catch(e) {
+                    }
+                }, 1000);
+            }
+        });
+    </script>
+    
+    <script nonce="{{ request.csp_nonce }}">
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('{{ url_for("static", filename="js/sw.min.js") }}')
+            .then(function() {
+            })
+            .catch(function() {
+            });
+        }
+    </script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='dist/css/tailwind.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/custom-fonts.css') }}">
+    <link href="{{ url_for('static', filename='fonts/material-icons.css') }}" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+    <link rel="icon" href="{{ url_for('static', filename='img/icons/logo.webp') }}" type="image/webp">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body class="bg-gray-50">
+    <div class="main-container">
+        <div class="sidebar">
+            <div class="sidebar-top">
+                <h1 class="sidebar-title">Configurações</h1>
+                <a href="#" class="sidebar-link active" data-section="dashboard-settings">
+                    <span class="material-icons">dashboard</span>
+                    Consulta dashboards
+                </a>
+                <a href="#" class="sidebar-link" data-section="dashboard-manage">
+                    <span class="material-icons">settings</span>
+                    Gerenciar dashboards
+                </a>
+            </div>
+            
+            <div class="sidebar-bottom">
+                <a href="{{ url_for('dashboard') }}" class="back-link" id="back-to-dashboard">
+                    <span class="material-icons">arrow_back</span>
+                    Voltar aos dashboards
+                </a>
+            </div>
+        </div>
+        
+        <div class="content">
+            <div id="dashboard-settings" class="content-section">
+                <h2 class="font-display text-2xl text-gray-800 mb-3">Consulta dashboards</h2>
+                <p class="text-lg font-light text-gray-600 mb-6">Gerencie os dashboards disponíveis no sistema.</p>
+                
+                <div class="toolbar-buttons mb-4">
+                </div>
+                
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Nome</th>
+                            <th>Usuários</th>
+                            <th>Status</th>
+                            <th>Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for dashboard in dashboards %}
+                        <tr>
+                            <td>{{ dashboard.nome }}</td>
+                            <td>{{ dashboard.usuarios }}</td>
+                            <td>
+                                {% if dashboard.status %}
+                                <span class="badge badge-success">Ativo</span>
+                                {% else %}
+                                <span class="badge badge-danger">Inativo</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <button type="button" class="btn btn-sm bg-blue-600" 
+                                        data-toggle-usuarios="{{dashboard.codigo}}"
+                                        onclick="toggleUsuariosDashboardDireto('{{dashboard.codigo}}')">
+                                    Ver Usuários
+                                </button>
+                            </td>
+                        </tr>
+                        <tr id="usuarios-row-{{ dashboard.codigo }}" style="display: none;">
+                            <td colspan="5" class="p-0">
+                                <div class="dashboard-usuarios-container">
+                                    <h3>
+                                        <span class="material-icons" style="vertical-align: middle; margin-right: 0.5rem;">group</span>
+                                        Usuários do Dashboard: {{ dashboard.nome }}
+                                    </h3>
+                                    
+                                    <div class="search-box">
+                                        <span class="material-icons" style="color: #6b7280;">search</span>
+                                        <input type="text" id="search-users-{{ dashboard.codigo }}" 
+                                               placeholder="Buscar por CPF"
+                                               maxlength="14"
+                                               class="flex-1">
+                                        <button type="button" class="btn btn-sm bg-blue-600" 
+                                                data-buscar-usuario="{{dashboard.codigo}}"
+                                                onclick="buscarUsuariosDashboardDireto('{{dashboard.codigo}}')">
+                                            Buscar
+                                        </button>
+                                    </div>
+                                    
+                                    <table>
+                                        <thead>
+                                            <tr>
+                                                <th style="width: 25%">CPF</th>
+                                                <th style="width: 50%">Nome</th>
+                                                <th style="width: 25%">Ações</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="usuarios-tbody-{{ dashboard.codigo }}">
+                                            <tr>
+                                                <td colspan="3" class="text-center">
+                                                    <p class="text-lg font-light">
+                                                        <span class="material-icons" style="font-size: 2rem; color: #6b7280;">hourglass_empty</span>
+                                                        <br>Carregando...
+                                                    </p>
+                                                </td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                    
+                                    <div class="add-user-section">
+                                        <h4>
+                                            <span class="material-icons" style="vertical-align: middle; margin-right: 0.5rem;">person_add</span>
+                                            Adicionar usuário a este dashboard
+                                        </h4>
+                                        <div class="input-group">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" class="dashboard-csrf-token">
+                                            <input type="text" id="add-user-{{ dashboard.codigo }}" 
+                                                   placeholder="Digite o CPF do usuário"
+                                                   maxlength="14">
+                                            <button type="button" class="btn bg-green-600" 
+                                                    data-adicionar-usuario="{{dashboard.codigo}}"
+                                                    onclick="adicionarUsuarioDashboardDireto('{{dashboard.codigo}}')">
+                                                <span class="material-icons" style="font-size: 1.25rem; margin-right: 0.25rem;">add</span>
+                                                Adicionar
+                                            </button>
+                                        </div>
+                                        <div id="add-user-message-{{ dashboard.codigo }}"></div>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            
+            <div id="dashboard-manage" class="content-section d-none">
+                <h2 class="font-display text-2xl text-gray-800 mb-3">Gerenciar dashboards</h2>
+                <p class="text-lg font-light text-gray-600 mb-6">Adicione, edite ou desative dashboards do sistema.</p>
+                
+                <div class="toolbar-buttons mb-4">
+                    <button id="btn-add-dashboard" class="btn bg-green-600 w-48 h-10">
+                        <span class="material-icons mr-1">add</span> Adicionar Novo Dashboard
+                    </button>
+                </div>
+                
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Nome</th>
+                            <th>Status</th>
+                            <th>URL</th>
+                            <th>Usuários</th>
+                            <th>Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody id="dashboards-manage-table">
+                        <tr><td colspan="5" class="text-center text-gray-500">Clique em "Gerenciar dashboards" para carregar</td></tr>
+                    </tbody>
+                </table>
+                
+                <div id="dashboard-modal" class="modal">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h3 class="font-display text-xl font-medium text-gray-700" id="dashboard-modal-title">Adicionar novo dashboard</h3>
+                            <span class="close-modal" id="close-dashboard-modal">&times;</span>
+                        </div>
+                        <div class="modal-body">
+                            <form id="dashboard-form" method="POST" action="/configuracao">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <input type="hidden" id="dashboard-form-action" name="action" value="add">
+                                <input type="hidden" id="dashboard-form-codigo-original" name="codigo_original" value="">
+                                
+                                <div class="form-group">
+                                    <label for="dashboard-codigo">Código:</label>
+                                    <input type="hidden" id="dashboard-codigo" name="codigo">
+                                    <p class="text-gray-700">O código do dashboard será gerado automaticamente pelo sistema.</p>
+                                </div>
+                                
+                                <div class="form-group">
+                                    <label for="dashboard-nome">Nome: <span class="text-red-600">*</span></label>
+                                    <input type="text" id="dashboard-nome" name="nome" maxlength="100" required>
+                                </div>
+                                
+                                <div class="form-group">
+                                    <label for="dashboard-url">URL:</label>
+                                    <input type="text" id="dashboard-url" name="url" maxlength="500">
+                                </div>
+                                
+                                <div class="form-group">
+                                    <label for="dashboard-ativo">Status:</label>
+                                    <select id="dashboard-ativo" name="ativo">
+                                        <option value="1">Ativo</option>
+                                        <option value="0">Inativo</option>
+                                    </select>
+                                </div>
+                                
+                                <button type="submit" class="btn bg-blue-600 mt-4" id="dashboard-submit">Salvar Dashboard</button>
+                                <div id="dashboard-form-message" class="mt-3"></div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'HelveticaLocal', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            overflow-x: hidden;
+        }
+        
+        .main-container {
+            display: flex;
+            min-height: 100vh;
+        }
+        
+        .sidebar {
+            width: 250px;
+            background-color: #f3f4f6;
+            border-right: 1px solid #e5e7eb;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            position: fixed;
+            height: 100vh;
+            padding: 0;
+            overflow-y: auto;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            z-index: 10;
+        }
+        
+        .sidebar-top {
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .sidebar-title {
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: #2563eb;
+            padding: 0.75rem 1rem 1.25rem 1rem;
+            border-bottom: 1px solid #e5e7eb;
+            margin-bottom: 0.5rem;
+        }
+        
+        .sidebar-bottom {
+            margin-top: auto;
+            padding-bottom: 0;
+        }
+        
+        .sidebar-link, .back-link {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.75rem 1rem;
+            color: #4b5563;
+            text-decoration: none;
+            border-left: 3px solid transparent;
+        }
+        
+        .sidebar-link:hover, .back-link:hover {
+            background-color: #e5e7eb;
+            color: #1f2937;
+        }
+        
+        .sidebar-link.active {
+            background-color: #e5e7eb;
+            color: #2563eb;
+            border-left-color: #2563eb;
+            font-weight: 500;
+        }
+        
+        .back-link {
+            color: #b91c1c;
+            margin-top: 0;
+        }
+        
+        .back-link:hover {
+            background-color: #fee2e2;
+            color: #991b1b;
+        }
+        
+        .content {
+            flex: 1;
+            padding: 1.5rem;
+            margin-left: 250px;
+            width: calc(100% - 250px);
+        }
+        
+        .content-section {
+            max-width: none;
+            width: 100%;
+        }
+        
+        .content-section.d-none {
+            display: none;
+        }
+        
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0,0,0,0.4);
+        }
+        
+        .modal-content {
+            background-color: #fff;
+            margin: 5% auto;
+            padding: 0;
+            border-radius: 8px;
+            width: 80%;
+            max-width: 600px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1rem;
+            border-bottom: 1px solid #e5e7eb;
+        }
+        
+        .modal-body {
+            padding: 1.5rem;
+        }
+        
+        .close-modal {
+            color: #aaa;
+            float: right;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        
+        .close-modal:hover {
+            color: #000;
+        }
+        
+        
+        .pagination-container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 1rem;
+        }
+        
+        .pagination-controls {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .pagination-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: #f3f4f6;
+            border: 1px solid #d1d5db;
+            border-radius: 0.375rem;
+            padding: 0.25rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .pagination-btn:hover:not(:disabled) {
+            background-color: #e5e7eb;
+        }
+        
+        .pagination-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        .pagination-text {
+            font-size: 0.875rem;
+            padding: 0 0.5rem;
+        }
+        
+        .badge {
+            display: inline-block;
+            background-color: #e5e7eb;
+            color: #4b5563;
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.25rem;
+            margin: 0.125rem;
+            font-size: 0.75rem;
+            font-weight: 500;
+            text-align: center;
+        }
+        
+        .badge-success {
+            background-color: #d1fae5;
+            color: #065f46;
+        }
+        
+        .badge-danger {
+            background-color: #fee2e2;
+            color: #b91c1c;
+        }
+        
+        .badge-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.25rem;
+            justify-content: center;
+        }
+        
+        .btn-sm {
+            border-radius: 0.25rem;
+            color: white;
+            font-weight: 500;
+            padding: 0.375rem 0.75rem;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.25rem;
+            text-align: center;
+            min-width: 6rem;
+            height: 2.25rem;
+        }
+        
+        .btn-sm:hover {
+            opacity: 0.9;
+        }
+        
+        .bg-blue-600 {
+            background-color: #2563eb;
+            color: white;
+        }
+        
+        .bg-red-600 {
+            background-color: #dc2626;
+            color: white;
+        }
+        
+        .bg-green-600 {
+            background-color: #16a34a;
+            color: white;
+        }
+        
+        .btn {
+            border-radius: 0.25rem;
+            color: white;
+            font-weight: 500;
+            padding: 0.5rem 1rem;
+            transition: all 0.2s;
+            border: none;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.25rem;
+        }
+        
+        .btn:hover {
+            opacity: 0.9;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 1.5rem;
+        }
+        
+        th, td {
+            padding: 0.75rem;
+            text-align: center;
+            border: 1px solid #e5e7eb;
+        }
+        
+        th {
+            background-color: #f9fafb;
+            font-weight: 600;
+            color: #374151;
+        }
+        
+        tbody tr:nth-child(odd) {
+            background-color: #ffffff;
+        }
+        
+        tbody tr:nth-child(even) {
+            background-color: #f9fafb;
+        }
+        
+        .form-group {
+            margin-bottom: 1rem;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 500;
+            color: #374151;
+        }
+        
+        .form-group input, .form-group select, .form-group textarea {
+            width: 100%;
+            padding: 0.5rem;
+            border: 1px solid #d1d5db;
+            border-radius: 0.375rem;
+            font-size: 1rem;
+        }
+        
+        .form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+            outline: none;
+            border-color: #2563eb;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+        }
+        
+        .form-group small {
+            display: block;
+            margin-top: 0.25rem;
+            font-size: 0.75rem;
+        }
+        
+        /* Mensagens de alerta */
+        .alert {
+            padding: 0.75rem 1rem;
+            border-radius: 0.375rem;
+            margin-top: 1rem;
+        }
+        
+        .alert-success {
+            background-color: #d1fae5;
+            color: #065f46;
+        }
+        
+        .alert-danger {
+            background-color: #fee2e2;
+            color: #b91c1c;
+        }
+        
+        .alert-info {
+            background-color: #e0f2fe;
+            color: #0369a1;
+        }
+        
+        .bg-orange-500 {
+            background-color: #f97316;
+            color: white;
+        }
+        
+        .toolbar-buttons {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+        
+        @media (max-width: 640px) {
+            .toolbar-buttons {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            
+            .toolbar-buttons .btn {
+                margin-left: 0 !important;
+                margin-top: 0.5rem;
+            }
+        }
+        
+        .dashboard-usuarios-container {
+            background-color: #ffffff;
+            border-radius: 0.75rem;
+            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+            margin-top: 1.25rem;
+            padding: 1.5rem 1.75rem;
+            border: 1px solid #e5e7eb;
+        }
+
+        .dashboard-usuarios-container h3 {
+            color: #1e293b;
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin-bottom: 1.25rem;
+            padding-bottom: 0.75rem;
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        .dashboard-usuarios-container .search-box {
+            background-color: #f9fafb;
+            border: 1px solid #e5e7eb;
+            border-radius: 0.5rem;
+            padding: 0.75rem 0.85rem;
+            margin-bottom: 1.25rem;
+            display: flex;
+            gap: 0.65rem;
+            align-items: center;
+        }
+
+        .dashboard-usuarios-container input[type="text"] {
+            flex: 1;
+            border: 1px solid #cbd5e1;
+            border-radius: 0.375rem;
+            padding: 0.6rem 0.75rem;
+            font-size: 0.9rem;
+        }
+
+        .dashboard-usuarios-container input[type="text"]:focus {
+            border-color: #2563eb;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+            outline: none;
+        }
+
+        .dashboard-usuarios-container table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            margin: 1rem 0;
+            background-color: #ffffff;
+            border-radius: 0.5rem;
+            overflow: hidden;
+        }
+
+        .dashboard-usuarios-container th {
+            background-color: #f3f4f6;
+            color: #1f2937;
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 0.75rem;
+            letter-spacing: 0.05em;
+            padding: 0.75rem 1rem;
+            text-align: left;
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        .dashboard-usuarios-container td {
+            padding: 0.9rem 1rem;
+            color: #334155;
+            border-bottom: 1px solid #e5e7eb;
+            text-align: left;
+            font-size: 0.9rem;
+        }
+
+        .dashboard-usuarios-container tr:last-child td {
+            border-bottom: none;
+        }
+
+        .dashboard-usuarios-container tr:hover {
+            background-color: #f8fafc;
+        }
+
+        .dashboard-usuarios-container .btn-sm {
+            padding: 0.45rem 0.9rem;
+            font-size: 0.875rem;
+            border-radius: 0.375rem;
+            min-width: 108px;
+        }
+
+        .dashboard-usuarios-container .bg-red-600 {
+            background-color: #dc2626;
+        }
+
+        .dashboard-usuarios-container .bg-red-600:hover {
+            background-color: #b91c1c;
+        }
+
+        .add-user-section {
+            margin-top: 1.75rem;
+            padding-top: 1.25rem;
+            border-top: 1px solid #e5e7eb;
+        }
+
+        .add-user-section h4 {
+            color: #1e40af;
+            font-size: 1.125rem;
+            font-weight: 500;
+            margin-bottom: 1rem;
+        }
+
+        .add-user-section .input-group {
+            display: flex;
+            gap: 0.75rem;
+            align-items: center;
+            margin-bottom: 0.75rem;
+        }
+
+        .add-user-section input[type="text"] {
+            flex: 1;
+            border: 1px solid #d1d5db;
+            border-radius: 0.375rem;
+            padding: 0.625rem;
+            font-size: 0.875rem;
+        }
+
+        .add-user-section .btn {
+            padding: 0.625rem 1rem;
+            font-size: 0.875rem;
+            border-radius: 0.375rem;
+            min-width: 120px;
+        }
+
+
+        .dashboard-usuarios-container .alert {
+            padding: 0.75rem 1rem;
+            border-radius: 0.375rem;
+            margin-top: 0.75rem;
+            font-size: 0.875rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .dashboard-usuarios-container .alert-success {
+            background-color: #dcfce7;
+            color: #166534;
+            border: 1px solid #bbf7d0;
+        }
+
+        .dashboard-usuarios-container .alert-danger {
+            background-color: #fee2e2;
+            color: #991b1b;
+            border: 1px solid #fecaca;
+        }
+
+        .dashboard-usuarios-container .alert-info {
+            background-color: #dbeafe;
+            color: #1e40af;
+            border: 1px solid #bfdbfe;
+        }
+
+        .truncate {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        td.truncate {
+            max-width: 200px;
+            font-family: monospace;
+            font-size: 0.9em;
+            color: #4a5568;
+        }
+
+        td.truncate:hover {
+            white-space: normal;
+            word-break: break-all;
+            cursor: pointer;
+        }
+        
+
+        tr[id^="usuarios-row-"] {
+            max-height: none !important;
+            overflow: visible !important;
+        }
+        
+        .dashboard-usuarios-container {
+            display: block !important;
+            visibility: visible !important;
+        }
+        
+        /* Esconde mensagens de erro por padrão */
+        .error-message-400 {
+            display: none !important;
+        }
+        
+        /* Estiliza mensagens de flash para garantir visibilidade */
+        .alert-success {
+            background-color: #d1fae5;
+            color: #065f46;
+            border: 1px solid #10b981;
+            padding: 0.75rem 1rem;
+            border-radius: 0.375rem;
+            margin: 1rem 0;
+            display: flex;
+            align-items: center;
+            font-weight: 500;
+        }
+        
+        .alert-success:before {
+            content: "✓";
+            margin-right: 0.5rem;
+            font-weight: bold;
+        }
+    </style>
+
+    <div style="display:none;" aria-hidden="true">
+        <div id="js-protection-data" data-protected="true" data-timestamp="{{ request.csp_nonce }}"></div>
+    </div>
+    
+    <script nonce="{{ request.csp_nonce }}">
+        document.addEventListener('DOMContentLoaded', function() {
+            const form = document.getElementById('dashboard-form');
+            if (!form) return;
+            
+            form.method = 'POST';
+            
+            const submitButton = document.getElementById('dashboard-submit');
+            if (submitButton) {
+                submitButton.onclick = function(e) {
+                    e.preventDefault();
+                    form.submit();
+                };
+            }
+        });
+    </script>
+    
+    <script src="{{ url_for('static', filename='js/jquery-3.6.0.min.js') }}" nonce="{{ request.csp_nonce }}"></script>
+    <script src="{{ url_for('static', filename='dist/js/scripts.min.js') }}" nonce="{{ request.csp_nonce }}"></script>
+    <script src="{{ url_for('static', filename='js/configuracao.js') }}?v={{ range(1000, 9999) | random }}" nonce="{{ request.csp_nonce }}"></script>
+    <script src="{{ url_for('static', filename='dist/js/integrity_check.min.js') }}" nonce="{{ request.csp_nonce }}"></script>
+    
+    
+    <script nonce="{{ request.csp_nonce }}">
+        // Função auxiliar para criar mensagens de alerta de forma segura
+        function createAlertElement(type, message) {
+            const alertDiv = document.createElement('div');
+            alertDiv.className = `alert alert-${type}`;
+            alertDiv.textContent = message;
+            return alertDiv;
+        }
+        
+        // Função para exibir mensagem de forma segura
+        function showMessage(container, type, message) {
+            // Limpa conteúdo anterior
+            while (container.firstChild) {
+                container.removeChild(container.firstChild);
+            }
+            // Adiciona nova mensagem de forma segura
+            container.appendChild(createAlertElement(type, message));
+        }
+        
+        // Funções inline para garantir funcionamento
+        function adicionarUsuarioDashboardDireto(codigo) {
+            try {
+                var inputCpf = document.getElementById('add-user-' + codigo);
+                var messageDiv = document.getElementById('add-user-message-' + codigo);
+                
+                if (!inputCpf || !messageDiv) {
+                    window.alert('Elementos não encontrados');
+                    return;
+                }
+                
+                var cpf = inputCpf.value.trim();
+                var cpfNumerico = cpf.replace(/\D/g, '');
+                
+                if (!cpf) {
+                    showMessage(messageDiv, "danger", "Por favor, informe um CPF válido.");
+                    return;
+                } else if (cpfNumerico.length !== 11) {
+                    showMessage(messageDiv, "danger", "O CPF deve conter exatamente 11 dígitos numéricos.");
+                    return;
+                }
+                
+                var botao = document.querySelector(`button[data-adicionar-usuario="${codigo}"]`);
+                if (botao) {
+                    botao.disabled = true;
+                    botao.innerHTML = `<span class="material-icons" style="font-size: 1.25rem;">hourglass_empty</span> Adicionando...`;
+                }
+                
+                var csrfToken = '';
+                
+                // Tenta obter token CSRF de várias fontes possíveis
+                var csrfInput = document.querySelector('.dashboard-csrf-token');
+                if (csrfInput) {
+                    csrfToken = csrfInput.value;
+                } else {
+                    // Tenta obter do meta tag
+                    var metaTag = document.querySelector('meta[name="csrf-token"]');
+                    if (metaTag) {
+                        csrfToken = metaTag.getAttribute('content');
+                    }
+                }
+                
+                // Verifica se o CPF tem exatamente 11 dígitos
+                if (cpfNumerico.length !== 11) {
+                    showMessage(messageDiv, "danger", "O CPF deve ter exatamente 11 dígitos numéricos.");
+                    if (botao) {
+                        botao.disabled = false;
+                        botao.innerHTML = `<span class="material-icons" style="font-size: 1.25rem; margin-right: 0.25rem;">add</span> Adicionar`;
+                    }
+                    return;
+                }
+                
+                var dados = {cpf: cpfNumerico, csrf_token: csrfToken};
+                
+                var xhr = new XMLHttpRequest();
+                xhr.withCredentials = true;
+                xhr.open('POST', '/api/dashboard/' + codigo + '/adicionar-usuario', true);
+                xhr.setRequestHeader('Content-Type', 'application/json;charset=UTF-8');
+                xhr.setRequestHeader('X-CSRFToken', csrfToken);
+                xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+                
+                // Adiciona o token CSRF também no cookie para maior compatibilidade
+                document.cookie = "X-CSRFToken=" + encodeURIComponent(csrfToken) + "; path=/; SameSite=Lax";
+                
+                xhr.onload = function() {
+                    if (this.status == 200) {
+                        try {
+                            var response = JSON.parse(this.responseText);
+                            if (response.success) {
+                                showMessage(messageDiv, "success", "Usuário adicionado com sucesso!");
+                                inputCpf.value = '';
+                                
+                                buscarUsuariosDashboardDireto(codigo);
+                                
+                                var dashboardRow = document.querySelector(`button[data-toggle-usuarios="${codigo}"]`).closest('tr');
+                                if (dashboardRow && dashboardRow.cells[1]) {
+                                    var usuariosAtual = parseInt(dashboardRow.cells[1].textContent) || 0;
+                                    dashboardRow.cells[1].textContent = usuariosAtual + 1;
+                                }
+                            } else {
+                                showMessage(messageDiv, "danger", "Erro: " + (response.error || "Falha ao adicionar usuário"));
+                            }
+                        } catch (e) {
+                            showMessage(messageDiv, "danger", "Erro ao processar resposta do servidor");
+                        }
+                    } else if (this.status == 404) {
+                        showMessage(messageDiv, "danger", "Usuário não encontrado");
+                    } else if (this.status == 409) {
+                        showMessage(messageDiv, "info", "Este usuário já tem acesso a este dashboard");
+                    } else if (this.status == 403) {
+                        showMessage(messageDiv, "danger", "Acesso negado. Recarregue a página e tente novamente.");
+                    } else if (this.status == 400) {
+                        // Tenta obter uma mensagem de erro mais específica
+                        try {
+                            var errorResponse = JSON.parse(this.responseText);
+                            if (errorResponse && errorResponse.error) {
+                                showMessage(messageDiv, "danger", "Erro: " + errorResponse.error);
+                            } else {
+                                showMessage(messageDiv, "danger", "O servidor rejeitou a solicitação. Verifique o formato do CPF (11 dígitos numéricos).");
+                            }
+                        } catch (e) {
+                            showMessage(messageDiv, "danger", "Erro 400: Dados inválidos. Verifique o formato do CPF.");
+                        }
+                    } else {
+                        showMessage(messageDiv, "danger", "Erro ao adicionar usuário. Status: " + this.status);
+                    }
+                    
+                    if (botao) {
+                        botao.disabled = false;
+                        botao.innerHTML = `<span class="material-icons" style="font-size: 1.25rem; margin-right: 0.25rem;">add</span> Adicionar`;
+                    }
+                };
+                
+                xhr.onerror = function() {
+                    showMessage(messageDiv, "danger", "Erro de conexão ao adicionar usuário");
+                    if (botao) {
+                        botao.disabled = false;
+                        botao.innerHTML = `<span class="material-icons" style="font-size: 1.25rem; margin-right: 0.25rem;">add</span> Adicionar`;
+                    }
+                };
+                
+                xhr.send(JSON.stringify(dados));
+            } catch (error) {
+                showMessage(messageDiv, "danger", "Ocorreu um erro ao tentar adicionar o usuário: " + error.message);
+            }
+        }
+        
+        function removerUsuarioDashboardDireto(cpf, codigo) {
+            try {
+                var confirma = window.confirm("Deseja realmente remover o acesso deste usuário?");
+                
+                if (confirma) {
+                    var botao = document.querySelector(`button[data-remover-usuario="${cpf}"][data-dashboard="${codigo}"]`);
+                    if (botao) {
+                        botao.disabled = true;
+                        botao.innerHTML = `<span class="material-icons" style="font-size: 1.25rem;">hourglass_empty</span> Removendo...`;
+                    }
+                    
+                    var csrfToken = '';
+                    
+                    // Tenta obter token CSRF de várias fontes possíveis
+                    var csrfInput = document.querySelector('.dashboard-csrf-token');
+                    if (csrfInput) {
+                        csrfToken = csrfInput.value;
+                    } else {
+                        // Tenta obter do meta tag
+                        var metaTag = document.querySelector('meta[name="csrf-token"]');
+                        if (metaTag) {
+                            csrfToken = metaTag.getAttribute('content');
+                        }
+                    }
+                    
+                    // Garante que o CPF é uma string de 11 dígitos numéricos
+                    if (typeof cpf === 'string') {
+                        cpf = cpf.replace(/\D/g, ''); // Remove caracteres não numéricos
+                    }
+                    
+                    var dados = {cpf: cpf, csrf_token: csrfToken};
+                    
+                    var xhr = new XMLHttpRequest();
+                    xhr.withCredentials = true;
+                    xhr.open('POST', '/api/dashboard/' + codigo + '/remover-usuario', true);
+                    xhr.setRequestHeader('Content-Type', 'application/json;charset=UTF-8');
+                    xhr.setRequestHeader('X-CSRFToken', csrfToken);
+                    xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+                    
+                    // Adiciona o token CSRF também no cookie para maior compatibilidade
+                    document.cookie = "X-CSRFToken=" + encodeURIComponent(csrfToken) + "; path=/; SameSite=Lax";
+                    
+                    xhr.onload = function() {
+                        if (this.status == 200) {
+                            buscarUsuariosDashboardDireto(codigo);
+                            
+                            var dashboardRow = document.querySelector(`button[data-toggle-usuarios="${codigo}"]`).closest('tr');
+                            if (dashboardRow && dashboardRow.cells[1]) {
+                                var usuariosAtual = parseInt(dashboardRow.cells[1].textContent) || 0;
+                                if (usuariosAtual > 0) {
+                                    dashboardRow.cells[1].textContent = usuariosAtual - 1;
+                                }
+                            }
+                        } else {
+                            // Tentativa de mostrar mensagem de erro mais detalhada
+                            var messageContainer = document.getElementById('add-user-message-' + codigo);
+                            if (messageContainer) {
+                                if (this.status == 403) {
+                                    showMessage(messageContainer, "danger", "Acesso negado. Recarregue a página e tente novamente.");
+                                } else if (this.status == 404) {
+                                    showMessage(messageContainer, "danger", "Usuário não encontrado.");
+                                } else if (this.status == 400) {
+                                    showMessage(messageContainer, "danger", "Dados inválidos. Verifique o formato do CPF.");
+                                } else {
+                                    showMessage(messageContainer, "danger", "Erro ao remover usuário. Status: " + this.status);
+                                }
+                            } else {
+                                messageContainer = document.createElement('div');
+                                messageContainer.id = 'add-user-message-' + codigo;
+                                messageContainer.className = 'mt-2';
+                                
+                                var userTable = document.querySelector('table.user-table-' + codigo);
+                                if (userTable) {
+                                    userTable.parentNode.insertBefore(messageContainer, userTable);
+                                    
+                                    if (this.status == 403) {
+                                        showMessage(messageContainer, "danger", "Acesso negado. Recarregue a página e tente novamente.");
+                                    } else if (this.status == 404) {
+                                        showMessage(messageContainer, "danger", "Usuário não encontrado.");
+                                    } else if (this.status == 400) {
+                                        showMessage(messageContainer, "danger", "Dados inválidos. Verifique o formato do CPF.");
+                                    } else {
+                                        showMessage(messageContainer, "danger", "Erro ao remover usuário. Status: " + this.status);
+                                    }
+                                } else {
+                                    window.alert("Erro ao remover usuário. Status: " + this.status);
+                                }
+                            }
+                            
+                            if (botao) {
+                                botao.disabled = false;
+                                botao.innerHTML = `<span class="material-icons" style="font-size: 1.25rem; margin-right: 0.25rem;">remove</span> Remover Acesso`;
+                            }
+                        }
+                    };
+                    
+                    xhr.onerror = function() {
+                        var messageContainer = document.getElementById('add-user-message-' + codigo);
+                        if (messageContainer) {
+                            showMessage(messageContainer, "danger", "Erro de conexão ao remover usuário");
+                        } else {
+                            messageContainer = document.createElement('div');
+                            messageContainer.id = 'add-user-message-' + codigo;
+                            messageContainer.className = 'mt-2';
+                            
+                            var userTable = document.querySelector('table.user-table-' + codigo);
+                            if (userTable) {
+                                userTable.parentNode.insertBefore(messageContainer, userTable);
+                                showMessage(messageContainer, "danger", "Erro de conexão ao remover usuário");
+                            } else {
+                                window.alert("Erro de conexão ao remover usuário");
+                            }
+                        }
+                        
+                        if (botao) {
+                            botao.disabled = false;
+                            botao.innerHTML = `<span class="material-icons" style="font-size: 1.25rem; margin-right: 0.25rem;">remove</span> Remover Acesso`;
+                        }
+                    };
+                    
+                    xhr.send(JSON.stringify(dados));
+                }
+            } catch (error) {
+                var messageContainer = document.getElementById('add-user-message-' + codigo);
+                if (messageContainer) {
+                    showMessage(messageContainer, "danger", "Ocorreu um erro ao tentar remover o usuário: " + error.message);
+                } else {
+                    window.alert("Ocorreu um erro ao tentar remover o usuário: " + error.message);
+                }
+            }
+        }
+        
+        document.addEventListener('click', function(e) {
+            var btn = e.target.closest('button[data-remover-usuario][data-dashboard]');
+            if (!btn) return;
+            e.preventDefault();
+            var cpf = btn.getAttribute('data-remover-usuario');
+            var codigo = btn.getAttribute('data-dashboard');
+            removerUsuarioDashboardDireto(cpf, codigo);
+        });
+
+        function buscarUsuariosDashboardDireto(codigo) {
+            var tbody = document.getElementById('usuarios-tbody-' + codigo);
+            var searchInput = document.getElementById('search-users-' + codigo);
+            
+            if (!tbody || !searchInput) {
+                alert('Elementos não encontrados');
+                return;
+            }
+            
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="3" class="text-center">
+                        <p class="text-lg font-light">
+                            <span class="material-icons" style="font-size: 2rem; color: #6b7280;">hourglass_empty</span>
+                            <br>Buscando usuários...
+                        </p>
+                    </td>
+                </tr>
+            `;
+        
+            var xhr = new XMLHttpRequest();
+            var url = '/api/dashboard/' + codigo + '/usuarios';
+            
+            var termoBusca = searchInput.value.trim();
+            if (termoBusca) {
+                url += '?q=' + encodeURIComponent(termoBusca);
+            }
+            
+            var csrfToken = '';
+            var csrfInput = document.querySelector('.dashboard-csrf-token');
+            if (csrfInput) {
+                csrfToken = csrfInput.value;
+            }
+            
+            xhr.open('GET', url, true);
+            xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+            if (csrfToken) {
+                xhr.setRequestHeader('X-CSRFToken', csrfToken);
+            }
+            
+            xhr.onload = function() {
+                if (this.status == 200) {
+                    try {
+                        var usuarios = JSON.parse(this.responseText);
+                        
+                        if (usuarios && usuarios.length > 0) {
+                            var usuariosHTML = '';
+                            
+                            for (var i = 0; i < usuarios.length; i++) {
+                                usuariosHTML += `
+                                    <tr>
+                                        <td>${formatarCPF(usuarios[i].CPF)}</td>
+                                        <td>${usuarios[i].NOME}</td>
+                                        <td>
+                                            <button type="button" class="btn btn-sm bg-red-600" 
+                                                data-remover-usuario="${usuarios[i].CPF}" 
+                                                data-dashboard="${codigo}"
+                                                onclick="removerUsuarioDashboardDireto('${usuarios[i].CPF}', '${codigo}')">
+                                                <span class="material-icons" style="font-size: 1.25rem; margin-right: 0.25rem;">remove</span>
+                                                Remover Acesso
+                                            </button>
+                                        </td>
+                                    </tr>
+                                `;
+                            }
+                            
+                            tbody.innerHTML = usuariosHTML;
+                        } else {
+                            tbody.innerHTML = `
+                                <tr>
+                                    <td colspan="3" class="text-center">
+                                        <p class="text-lg font-light">
+                                            <span class="material-icons" style="font-size: 2rem; color: #6b7280;">info</span>
+                                            <br>Nenhum usuário encontrado para este dashboard.
+                                        </p>
+                                    </td>
+                                </tr>
+                            `;
+                        }
+                    } catch (e) {
+                        tbody.innerHTML = `
+                            <tr>
+                                <td colspan="3" class="text-center">
+                                    <p class="text-lg font-light">
+                                        <span class="material-icons" style="font-size: 2rem; color: #b91c1c;">error</span>
+                                        <br>Erro ao processar dados. Tente novamente.
+                                    </p>
+                                </td>
+                            </tr>
+                        `;
+                    }
+                } else if (this.status == 403) {
+                    tbody.innerHTML = `
+                        <tr>
+                            <td colspan="3" class="text-center">
+                                <p class="text-lg font-light">
+                                    <span class="material-icons" style="font-size: 2rem; color: #b91c1c;">no_accounts</span>
+                                    <br>Você não tem permissão para visualizar os usuários deste dashboard.
+                                </p>
+                            </td>
+                        </tr>
+                    `;
+                } else {
+                    tbody.innerHTML = `
+                        <tr>
+                            <td colspan="3" class="text-center">
+                                <p class="text-lg font-light">
+                                    <span class="material-icons" style="font-size: 2rem; color: #b91c1c;">error</span>
+                                    <br>Erro ao buscar usuários. Tente novamente.
+                                </p>
+                                <small class="text-gray-500">Status: ${this.status}</small>
+                            </td>
+                        </tr>
+                    `;
+                }
+            };
+            
+            xhr.onerror = function() {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="3" class="text-center">
+                            <p class="text-lg font-light">
+                                <span class="material-icons" style="font-size: 2rem; color: #b91c1c;">error</span>
+                                <br>Erro de conexão ao buscar usuários.
+                            </p>
+                        </td>
+                    </tr>
+                `;
+            };
+            
+            xhr.send();
+        }
+        
+        function toggleUsuariosDashboardDireto(codigo) {
+            try {
+                var row = document.getElementById('usuarios-row-' + codigo);
+                if (!row) {
+                    window.alert('Erro: Linha de usuários não encontrada para o dashboard ' + codigo);
+                    return;
+                }
+                
+                var isDisplayed = row.style.display === 'table-row';
+                
+                if (isDisplayed) {
+                    row.style.display = 'none';
+                } else {
+                    var allRows = document.querySelectorAll('[id^="usuarios-row-"]');
+                    for (var i = 0; i < allRows.length; i++) {
+                        allRows[i].style.display = 'none';
+                    }
+                    
+                    row.style.display = 'table-row';
+                    buscarUsuariosDashboardDireto(codigo);
+                }
+            } catch (error) {
+                window.alert('Ocorreu um erro ao tentar mostrar os usuários: ' + error.message);
+            }
+        }
+        
+        function formatarCPF(cpf) {
+            if (!cpf) return '';
+            
+            cpf = cpf.replace(/\D/g, '');
+            
+            if (cpf.length !== 11) return cpf;
+            
+            return cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
+        }
+    </script>
+    
+    <!-- Removida a proteção anti-debug que pode estar causando travamentos -->
+    
+    <script src="{{ url_for('static', filename='dist/js/integrity_guard.min.js') }}" nonce="{{ request.csp_nonce }}"></script>
+    
+    <script nonce="{{ request.csp_nonce }}">
+        document.body.dataset.userLevel = "{{ session.nivel_acesso|default(0) }}";
+    </script>
+    
+    <script src="{{ url_for('static', filename='dist/js/monitor_security.min.js') }}" nonce="{{ request.csp_nonce }}"></script>
+    
+    <script nonce="{{ request.csp_nonce }}">
+        $(function() {
+            const csrfToken = $('meta[name="csrf-token"]').attr('content');
+            
+            $.ajaxSetup({
+                beforeSend: function(xhr, settings) {
+                    if (!/^(GET|HEAD|OPTIONS|TRACE)$/i.test(settings.type) && !this.crossDomain) {
+                        xhr.setRequestHeader("X-CSRFToken", csrfToken);
+                    }
+                }
+            });
+        });
+    </script>
+    
+    <script nonce="{{ request.csp_nonce }}">
+        document.addEventListener('DOMContentLoaded', function() {
+            const nonCriticalErrors = document.querySelectorAll('.alert-danger:not([data-critical]), [class*="error"]:not([data-critical])');
+            
+            nonCriticalErrors.forEach(function(el) {
+                if (!el.querySelector('.close-btn')) {
+                    const closeBtn = document.createElement('button');
+                    closeBtn.className = 'close-btn';
+                    closeBtn.innerHTML = '&times;';
+                    closeBtn.style.cssText = 'float:right;background:none;border:none;font-size:1.25rem;cursor:pointer;';
+                    closeBtn.setAttribute('aria-label', 'Fechar');
+                    
+                    closeBtn.addEventListener('click', function() {
+                        el.style.display = 'none';
+                    });
+                    
+                    if (el.firstChild) {
+                        el.insertBefore(closeBtn, el.firstChild);
+                    } else {
+                        el.appendChild(closeBtn);
+                    }
+                }
+            });
+            
+            // Removido MutationObserver que pode estar causando problemas de desempenho
+        });
+    </script>
+    
+    <script nonce="{{ request.csp_nonce }}">
+        window.addEventListener('load', function() {
+            var form = document.getElementById('dashboard-form');
+            if (!form) return;
+            
+            if (window.jQuery) {
+                jQuery(form).off();
+                jQuery('#dashboard-submit').off();
+            }
+            
+            form.method = 'POST';
+            form.action = '/configuracao';
+            
+            var submitBtn = document.getElementById('dashboard-submit');
+            if (submitBtn) {
+                submitBtn.onclick = function(e) {
+                    e.preventDefault();
+                    form.submit();
+                };
+            }
+        });
+    </script>
+    
+    <div id="security-alert" aria-live="assertive" class="fixed bottom-4 right-4 z-50"></div>
+</body>
+</html>

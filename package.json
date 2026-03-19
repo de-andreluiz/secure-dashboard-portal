@@ -1,0 +1,42 @@
+{
+  "name": "dashboards",
+  "version": "1.1.0",
+  "description": "Sistema de Dashboards da Empresa Cliente - Plataforma web para visualização de dashboards empresariais",
+  "main": "app.py",
+  "scripts": {
+    "obfuscate:js": "node scripts/obfuscate.js",
+    "minify:js": "uglifyjs ./app/static/js/scripts.js -o ./app/static/dist/js/scripts.min.js --compress --mangle",
+    "minify:powerbi": "uglifyjs ./app/static/js/powerbi-bundle.js -o ./app/static/dist/js/powerbi-bundle.min.js --compress --mangle 2>/dev/null || echo '⚠️  powerbi-bundle.js não encontrado, pulando...'",
+    "build": "npm run obfuscate:js && npm run minify:powerbi",
+    "build:js": "npm run obfuscate:js && npm run minify:powerbi",
+    "clean": "rm -rf node_modules/.cache 2>/dev/null || true",
+    "verify": "node -e \"console.log('✅ Node.js funcionando'); process.exit(0)\"",
+    "postinstall": "echo '✅ Dependências instaladas com sucesso'"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/guimball/Dashboards.git"
+  },
+  "keywords": [
+    "dashboards",
+    "flask",
+    "powerbi",
+    "business-intelligence",
+    "web-app"
+  ],
+  "author": "Empresa Cliente",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/guimball/Dashboards/issues"
+  },
+  "homepage": "https://github.com/guimball/Dashboards#readme",
+  "engines": {
+    "node": ">=14.0.0",
+    "npm": ">=6.0.0"
+  },
+  "devDependencies": {
+    "javascript-obfuscator": "^4.1.1",
+    "tailwindcss": "^3.3.3",
+    "uglify-js": "^3.17.4"
+  }
+}

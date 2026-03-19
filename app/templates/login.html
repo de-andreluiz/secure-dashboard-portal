@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboards Empresa Cliente</title>
+    {% if config.get('ENV') == 'production' %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='dist/css/tailwind.min.css') }}">
+    {% else %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='dist/css/tailwind.css') }}">
+    {% endif %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/custom-fonts.css') }}">
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+    <link rel="icon" href="{{ url_for('static', filename='img/logo.webp') }}" type="image/webp">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; frame-src https://app.powerbi.com https://*.analysis.windows.net 'self'; script-src 'self' 'unsafe-inline' 'nonce-{{ request.csp_nonce }}' https://code.jquery.com https://cdn.jsdelivr.net https://*.powerbi.com https://*.microsoft.com https://*.analysis.windows.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https://*.powerbi.com https://*.microsoft.com https://*.analysis.windows.net https://fonts.googleapis.com https://fonts.gstatic.com https://*.gstatic.com; connect-src 'self' https://*.powerbi.com https://*.microsoft.com https://*.analysis.windows.net;">
+    <script src="{{ url_for('static', filename='js/sw-register.js') }}" nonce="{{ request.csp_nonce }}"></script>
+    <style>
+        body, html {
+            height: 100%;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-image: url('/static/img/Background_noLogo.webp');
+            background-size: 100% 100%;
+            background-position: center;
+            background-repeat: no-repeat;
+            background-attachment: fixed;
+            overflow: hidden;
+        }
+        .login-container {
+            text-align: center;
+            animation: fadeIn 0.8s ease-out;
+            transform-origin: center;
+            background-color: rgba(255, 255, 255, 0.9);
+            padding: 2rem;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateX(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        .form-element {
+            opacity: 1;
+            animation: none;
+        }
+
+        .error-container {
+            animation: slideInError 0.5s ease-out forwards, pulseError 2s infinite;
+            border-left-width: 4px;
+        }
+
+        @keyframes slideInError {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes pulseError {
+            0% {
+                box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.2);
+            }
+            70% {
+                box-shadow: 0 0 0 8px rgba(239, 68, 68, 0);
+            }
+            100% {
+                box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
+            }
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+
+        .btn-primary {
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .btn-primary:active {
+            transform: translateY(0);
+        }
+
+        input:focus {
+            transform: scale(1.01);
+            transition: all 0.2s ease;
+        }
+    </style>
+</head>
+<body>
+    <script nonce="{{ request.csp_nonce }}">
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'F12' || 
+                (e.ctrlKey && e.shiftKey && (e.key === 'I' || e.key === 'J')) || 
+                (e.ctrlKey && e.key === 'U') ||
+                (e.ctrlKey && e.shiftKey && e.key === 'C')) {
+                e.preventDefault();
+                return false;
+            }
+        });
+
+        const originalGetOwnPropertyDescriptor = Object.getOwnPropertyDescriptor;
+        Object.getOwnPropertyDescriptor = function(obj, prop) {
+            if (obj === document && prop === 'scripts') {
+                return { configurable: true, enumerable: false };
+            }
+            return originalGetOwnPropertyDescriptor(obj, prop);
+        };
+
+        const tags = document.getElementsByTagName('script');
+        for (let i = 0; i < tags.length; i++) {
+            Object.defineProperty(tags[i], 'src', {
+                get: function() {
+                    return this.getAttribute('src');
+                },
+                set: function(val) {
+                    return this.setAttribute('src', val);
+                },
+                configurable: false
+            });
+        }
+
+        setInterval(function() {
+            try {
+                function getDebuggerStatus() {
+                    let start = performance.now();
+                    debugger;
+                    let end = performance.now();
+                    return (end - start) > 100;
+                }
+                
+                if (getDebuggerStatus()) {
+                    console.clear();
+                    window.location.reload();
+                }
+            } catch(e) {}
+        }, 1000);
+    </script>
+
+    <div class="login-container">
+        <div class="text-center mb-8">
+            <img src="{{ url_for('static', filename='img/logo.webp') }}" 
+                 alt="Logo da plataforma" 
+                 class="w-28 h-auto mx-auto"
+                 width="112" height="112" loading="lazy">
+        </div>
+        
+        {% if error %}
+        <div class="error-container bg-red-50 border-l-4 border-red-500 p-4 mb-6 rounded-lg shadow-md flex items-center">
+            <span class="material-icons text-red-500 mr-3">error_outline</span>
+            <span class="flex-grow text-red-700 font-medium">{{ error }}</span>
+            <span class="material-icons text-red-400 cursor-pointer hover:text-red-600 transition-colors close-error" 
+                  id="close-error-btn">close</span>
+        </div>
+        {% endif %}
+
+        <form id="loginForm" action="{{ url_for('login') }}" method="POST" autocomplete="off">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="mb-5 form-element">
+                <label for="cpf" class="block mb-2 font-medium text-gray-700 text-left">CPF:</label>
+                <input type="text" id="cpf" name="cpf" required maxlength="14" placeholder="000.000.000-00"
+                       class="w-full p-3 border border-gray-300 rounded text-base bg-gray-50 focus:ring-2 focus:ring-blue-300 focus:border-blue-500 outline-none transition-all">
+            </div>
+            <div class="mb-5 form-element">
+                <label for="password" class="block mb-2 font-medium text-gray-700 text-left">Senha:</label>
+                <input type="password" id="password" name="password" required placeholder="Sua senha corporativa"
+                       class="w-full p-3 border border-gray-300 rounded text-base bg-gray-50 focus:ring-2 focus:ring-blue-300 focus:border-blue-500 outline-none transition-all">
+            </div>
+            <button type="submit" class="btn-primary w-full py-3 form-element">Login</button>
+        </form>
+    </div>
+    
+    <script src="{{ url_for('static', filename='js/jquery-3.6.0.min.js') }}" defer nonce="{{ request.csp_nonce }}"></script>
+    {% if config.get('ENV') == 'production' %}
+    <script src="{{ url_for('static', filename='dist/js/scripts.min.js') }}" defer nonce="{{ request.csp_nonce }}"></script>
+    {% else %}
+    <script src="{{ url_for('static', filename='js/scripts.js') }}" defer nonce="{{ request.csp_nonce }}"></script>
+    {% endif %}
+    <script src="{{ url_for('static', filename='dist/js/integrity_check.min.js') }}" defer nonce="{{ request.csp_nonce }}"></script>
+    <script src="{{ url_for('static', filename='dist/js/integrity_guard.min.js') }}" defer nonce="{{ request.csp_nonce }}"></script>
+    <script src="{{ url_for('static', filename='dist/js/monitor_security.min.js') }}" defer nonce="{{ request.csp_nonce }}"></script>
+    
+    <script nonce="{{ request.csp_nonce }}">
+        document.addEventListener('DOMContentLoaded', function() {
+            const closeErrorBtn = document.getElementById('close-error-btn');
+            if (closeErrorBtn) {
+                closeErrorBtn.addEventListener('click', function() {
+                    this.closest('.error-container').style.display = 'none';
+                });
+            }
+            
+            // Definir atributos SameSite e Secure para cookies (solução temporária)
+            document.cookie = document.cookie.split('; ').map(function(cookie) {
+                return cookie + '; SameSite=Lax; Secure';
+            }).join('; ');
+        });
+    </script>
+</body>
+</html>
