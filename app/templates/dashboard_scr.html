@@ -22,11 +22,10 @@
         }
     </script>
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; frame-src 'self' https://*.powerbi.com https://powerbi.com https://*.microsoft.com https://*.analysis.windows.net; script-src 'self' 'unsafe-inline' 'nonce-{{ request.csp_nonce }}' https://*.powerbi.com https://*.microsoft.com https://*.analysis.windows.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://*.powerbi.com https://*.microsoft.com https://*.analysis.windows.net;">
-    <title>Empresa Cliente - {{ dashboard_nome }}</title>
+    <title>OXEN - {{ dashboard_nome }}</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='dist/css/tailwind.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/custom-fonts.css') }}">
     <link href="{{ url_for('static', filename='fonts/material-icons.css') }}" rel="stylesheet">
-    <link rel="icon" href="{{ url_for('static', filename='img/icons/logo.webp') }}" type="image/webp">
     
     <script src="{{ url_for('static', filename='js/jquery-3.6.0.min.js') }}" nonce="{{ request.csp_nonce }}"></script>
     <style>

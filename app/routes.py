@@ -4,12 +4,13 @@ import json
 import os
 import uuid
 import logging
+import secrets
 
 try:
     app
 except NameError:
     app = Flask(__name__)
-    app.secret_key = os.environ.get('SECRET_KEY')
+    app.secret_key = os.environ.get('SECRET_KEY', secrets.token_hex(16))
 
 logger = logging.getLogger(__name__)
 auth_logger = logging.getLogger('auth')

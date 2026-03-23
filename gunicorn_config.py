@@ -1,6 +1,7 @@
 import multiprocessing
+import os
 
-bind = "0.0.0.0:5500"
+bind = os.getenv("GUNICORN_BIND", "localhost:5500")
 workers = multiprocessing.cpu_count() * 2 + 1
 worker_class = "gthread"
 threads = max(2, multiprocessing.cpu_count())
@@ -13,8 +14,8 @@ preload_app = True
 max_requests = 5000
 max_requests_jitter = 500
 reuse_port = True
-errorlog = "/home/dashboards/Dashboards/logs/gunicorn-error.log"
-accesslog = "/home/dashboards/Dashboards/logs/gunicorn-access.log"
+errorlog = os.getenv("GUNICORN_ERROR_LOG", "/var/log/oxen/gunicorn-error.log")
+accesslog = os.getenv("GUNICORN_ACCESS_LOG", "/var/log/oxen/gunicorn-access.log")
 loglevel = "info"
 capture_output = True
 forwarded_allow_ips = '*'

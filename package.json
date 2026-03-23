@@ -1,7 +1,7 @@
 {
   "name": "dashboards",
   "version": "1.1.0",
-  "description": "Sistema de Dashboards da Empresa Cliente - Plataforma web para visualização de dashboards empresariais",
+  "description": "Sistema de Dashboards OXEN - Plataforma web para visualização de dashboards empresariais",
   "main": "app.py",
   "scripts": {
     "obfuscate:js": "node scripts/obfuscate.js",
@@ -24,7 +24,7 @@
     "business-intelligence",
     "web-app"
   ],
-  "author": "Empresa Cliente",
+  "author": "OXEN",
   "license": "ISC",
   "bugs": {
     "url": "https://github.com/guimball/Dashboards/issues"

@@ -1,5 +1,6 @@
-SCRIPT_DIR="/home/dashboards/Dashboards/scripts"
-LOG_DIR="/home/dashboards/Dashboards/logs"
+BASE_DIR="${OXEN_BASE_DIR:-/opt/oxen/secure-dashboard-portal}"
+SCRIPT_DIR="$BASE_DIR/scripts"
+LOG_DIR="$BASE_DIR/logs"
 CRON_FILE="/tmp/session_cleanup_cron"
 
 echo "🔧 Configurando limpeza automática de sessões Flask..."

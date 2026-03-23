@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dashboards Empresa Cliente</title>
+    <title>OXEN Dashboards</title>
     <!-- Registrar Service Worker no início -->
     <script nonce="{{ request.csp_nonce }}">
         // Bloquear DevTools via teclas
@@ -27,7 +27,6 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/custom-fonts.css') }}">
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
     
-    <link rel="icon" href="{{ url_for('static', filename='img/icons/logo.webp') }}" type="image/webp">
 
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
@@ -372,7 +371,7 @@
                         <img src="{{ url_for('static', filename='img/icons/user-icon.webp') }}" alt="Usuário" class="w-16 h-16 mx-auto mb-1">
                         <h2 class="text-2xl font-bold text-gray-800 mb-4">Sem acesso aos dashboards</h2>
                         <p class="text-lg text-gray-600 mb-8">Você não possui acesso a nenhum dashboard no momento. Entre em contato com o administrador do sistema para solicitar acesso.</p>
-                        <a href="mailto:suporte@exemplo.com?subject=Solicita%C3%A7%C3%A3o%20de%20Acesso%20-%20Dashboard%20Empresa%20Cliente" 
+                        <a href="mailto:suporte@exemplo.com?subject=Solicita%C3%A7%C3%A3o%20de%20Acesso%20-%20Dashboard%20OXEN" 
                         class="inline-flex items-center px-6 py-3 border border-transparent text-base font-medium rounded-md shadow-sm text-white bg-blue-600 hover:bg-blue-700">
                             <img src="{{ url_for('static', filename='img/icons/mail-icon.webp') }}" alt="Email" class="w-5 h-5 mr-2"> Solicitar acesso
                         </a>

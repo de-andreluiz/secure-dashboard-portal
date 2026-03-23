@@ -143,11 +143,12 @@ def security_checks():
         origin = request.headers.get('Origin', '')
         referer = request.headers.get('Referer', '')
         
+        allowed_origins_raw = os.getenv(
+            "ALLOWED_ORIGINS",
+            "http://localhost:5500,https://dashboard.oxen.local"
+        )
         allowed_origins = [
-            'http://127.0.0.1:5500',
-            'http://127.0.0.1:5500',
-            'http://api.exemplo.com',
-            '*'
+            origin.strip() for origin in allowed_origins_raw.split(",") if origin.strip()
         ]
         
         if not origin and not referer:
@@ -155,7 +156,7 @@ def security_checks():
         else:
             origin_valid = False
             for allowed in allowed_origins:
-                if allowed == '*' or origin == allowed or (referer and referer.startswith(allowed)):
+                if origin == allowed or (referer and referer.startswith(allowed)):
                     origin_valid = True
                     break
                     

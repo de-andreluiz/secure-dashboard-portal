@@ -10,7 +10,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 import logging
 
-log_dir = '/home/dashboards/Dashboards/logs'
+BASE_DIR = os.getenv('OXEN_BASE_DIR', '/opt/oxen/secure-dashboard-portal')
+log_dir = os.getenv('OXEN_LOG_DIR', os.path.join(BASE_DIR, 'logs'))
 os.makedirs(log_dir, exist_ok=True)
 
 logging.basicConfig(
@@ -258,7 +259,7 @@ def parallel_cleanup(root_dir, dry_run=False):
 def main():
     parser = argparse.ArgumentParser(description='Manutenção e limpeza da aplicação')
     parser.add_argument('--root-dir', 
-                       default='/home/dashboards/Dashboards',
+                       default=BASE_DIR,
                        help='Diretório raiz da aplicação')
     parser.add_argument('--dry-run', action='store_true',
                        help='Apenas simular, não remover arquivos')

@@ -1,6 +1,7 @@
 from flask import Flask, render_template, request, redirect, session, url_for, make_response
 import pyodbc
 import os
+import secrets
 from dotenv import load_dotenv
 from app.utils.password_utils import verify_password, hash_password
 from app.utils.logging_setup import log_info, log_error
@@ -8,7 +9,7 @@ from app.utils.logging_setup import log_info, log_error
 load_dotenv()
 
 app = Flask(__name__)
-app.secret_key = os.environ.get('SECRET_KEY', 'default_secret_key')
+app.secret_key = os.environ.get('SECRET_KEY', secrets.token_hex(16))
 app.config['SESSION_COOKIE_NAME'] = 'my_session'
 app.config['SESSION_COOKIE_PATH'] = '/'
 app.config['SESSION_COOKIE_DOMAIN'] = None

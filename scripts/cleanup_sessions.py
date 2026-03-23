@@ -6,7 +6,8 @@ import logging
 from datetime import datetime, timedelta
 import argparse
 
-log_dir = '/home/dashboards/Dashboards/logs'
+BASE_DIR = os.getenv('OXEN_BASE_DIR', '/opt/oxen/secure-dashboard-portal')
+log_dir = os.getenv('OXEN_LOG_DIR', os.path.join(BASE_DIR, 'logs'))
 os.makedirs(log_dir, exist_ok=True)
 
 logging.basicConfig(
@@ -110,7 +111,7 @@ def get_session_stats(session_dir):
 def main():
     parser = argparse.ArgumentParser(description='Limpeza de sessões Flask expiradas')
     parser.add_argument('--session-dir', 
-                       default='/home/dashboards/Dashboards/instance/flask_session',
+                       default=os.path.join(BASE_DIR, 'instance', 'flask_session'),
                        help='Diretório das sessões Flask')
     parser.add_argument('--max-age-hours', type=int, default=24,
                        help='Idade máxima em horas para manter sessões (padrão: 24)')
