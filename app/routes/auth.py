@@ -1,16 +1,21 @@
 from flask import render_template, request, redirect, session, url_for, make_response, flash, jsonify
-from datetime import datetime, timedelta
-import pyodbc
-import secrets
+from datetime import datetime
 import os
-import hashlib
 
 from app import app, limiter
-from app.config.config import CONN_LOCAL, LOGIN_LIMIT, SERVER_START_ID
+from app.utils.db import connect
+from app.config.config import LOGIN_LIMIT, SERVER_START_ID
 from app.utils.helpers import sanitize_input, check_login_attempts, record_failed_attempt, validate_input, validate_cpf
-from app.utils.password_utils import verify_password, hash_password
+from app.utils.password_utils import verify_password
 from app.utils.logging_setup import log_info, log_error, mask_cpf
 from app.models.dashboard import is_admin
+
+@app.route('/healthz')
+@limiter.exempt
+def healthz():
+    """Healthcheck leve para orquestradores (Docker, k8s) - isento de rate
+    limit, já que é chamado com frequência bem maior que qualquer uso humano."""
+    return jsonify({"status": "ok"}), 200
 
 @app.route('/')
 def home():
@@ -54,33 +59,20 @@ def login():
                                     error=f"Muitas tentativas de login. Tente novamente em {wait_time} segundos.")
             
             try:
-                conn = pyodbc.connect(CONN_LOCAL, timeout=3)
+                conn = connect(timeout=3)
                 cursor = conn.cursor()
-                
-                cursor.execute("SELECT SENHA, RA_NOME FROM USERS_DASHBOARD WHERE USUARIO = ?", cpf_limpo)
+
+                cursor.execute("SELECT senha, ra_nome FROM users_dashboard WHERE usuario = %s", (cpf_limpo,))
                 user = cursor.fetchone()
-                
-                if user and verify_password(user.SENHA, senha):
-                    if user.SENHA and not user.SENHA.startswith('$2'):
-                        try:
-                            senha_hash = hash_password(senha)
-                            cursor.execute("""
-                                UPDATE USERS_DASHBOARD 
-                                SET SENHA = ?
-                                WHERE USUARIO = ?
-                            """, senha_hash, cpf_limpo)
-                            conn.commit()
-                            log_info(f"[SEGURANÇA] Senha migrada para bcrypt: {mask_cpf(cpf_limpo)}")
-                        except Exception as migrate_error:
-                            log_error(f"[ERRO] Falha na migração de senha para {mask_cpf(cpf_limpo)}: {migrate_error}")
-                    
+
+                if user and verify_password(user.senha, senha):
                     session.clear()
-                    
+
                     session['autenticado'] = True
                     session['cpf'] = cpf_limpo
                     session['login_time'] = datetime.now().timestamp()
                     session['last_activity'] = datetime.now().timestamp()
-                    session['nome'] = user.RA_NOME
+                    session['nome'] = user.ra_nome
                     session['server_id'] = SERVER_START_ID
                     session.modified = True
                     
@@ -136,100 +128,6 @@ def logout():
     
     log_info(f"[INFO] Sessão do usuário {cpf} encerrada e cookies removidos")
     return response
-
-@app.route('/esqueci-senha', methods=['GET', 'POST'])
-def esqueci_senha():
-    if request.method == 'POST':
-        cpf = request.form.get('cpf', '').strip().replace('.', '').replace('-', '')
-        
-        try:
-            conn = pyodbc.connect(CONN_LOCAL)
-            cursor = conn.cursor()
-            
-            cursor.execute("SELECT RA_NOME FROM USERS_DASHBOARD WHERE USUARIO = ?", cpf)
-            user = cursor.fetchone()
-            
-            if user:
-                token = secrets.token_hex(16)
-                expiracao = datetime.now() + timedelta(hours=24)
-                
-                cursor.execute("""
-                    UPDATE USERS_DASHBOARD
-                    SET TOKEN_RESET_SENHA = ?,
-                        DATA_EXPIRACAO_TOKEN = ?
-                    WHERE USUARIO = ?
-                """, token, expiracao, cpf)
-                
-                conn.commit()
-                
-                reset_link = url_for('reset_senha', token=token, _external=True)
-                
-                return render_template('token_enviado.html', nome=user.RA_NOME, reset_link=reset_link)
-            else:
-                return render_template('esqueci_senha.html', error="CPF não encontrado")
-                
-        except Exception as e:
-            log_error(f"[ERRO] Falha ao processar solicitação de redefinição: {str(e)}")
-            return render_template('esqueci_senha.html', error="Erro ao processar solicitação")
-    
-    return render_template('esqueci_senha.html')
-
-@app.route('/reset-senha/<token>', methods=['GET', 'POST'])
-def reset_senha(token):
-    if request.method == 'POST':
-        nova_senha = request.form.get('nova_senha')
-        confirmar_senha = request.form.get('confirmar_senha')
-        
-        if nova_senha != confirmar_senha:
-            return render_template('reset_senha.html', token=token, error="As senhas não coincidem")
-        
-        try:
-            conn = pyodbc.connect(CONN_LOCAL)
-            cursor = conn.cursor()
-            
-            cursor.execute("""
-                SELECT USUARIO FROM USERS_DASHBOARD
-                WHERE TOKEN_RESET_SENHA = ? AND DATA_EXPIRACAO_TOKEN > ?
-            """, token, datetime.now())
-            
-            user = cursor.fetchone()
-            
-            if user:
-                cursor.execute("""
-                    UPDATE USERS_DASHBOARD
-                    SET SENHA = ?,
-                        TOKEN_RESET_SENHA = NULL,
-                        DATA_EXPIRACAO_TOKEN = NULL,
-                        ULTIMA_ALTERACAO_SENHA = ?
-                    WHERE USUARIO = ?
-                """, hash_password(nova_senha), datetime.now(), user.USUARIO)
-                
-                conn.commit()
-                return redirect(url_for('login', reset_success=True))
-            else:
-                return render_template('reset_senha.html', token=token, error="Token inválido ou expirado")
-                
-        except Exception as e:
-            log_error(f"[ERRO] Falha ao redefinir senha: {str(e)}")
-            return render_template('reset_senha.html', token=token, error="Erro ao redefinir senha")
-    
-    try:
-        conn = pyodbc.connect(CONN_LOCAL)
-        cursor = conn.cursor()
-        
-        cursor.execute("""
-            SELECT 1 FROM USERS_DASHBOARD
-            WHERE TOKEN_RESET_SENHA = ? AND DATA_EXPIRACAO_TOKEN > ?
-        """, token, datetime.now())
-        
-        if cursor.fetchone():
-            return render_template('reset_senha.html', token=token)
-        else:
-            return render_template('token_invalido.html')
-            
-    except Exception as e:
-        log_error(f"[ERRO] Falha ao verificar token: {str(e)}")
-        return render_template('token_invalido.html') 
 
 @app.route('/api/get-csrf-token', methods=['GET'])
 def get_csrf_token():

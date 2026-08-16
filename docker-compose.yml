@@ -1,0 +1,46 @@
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: secure_dashboard_redis
+    networks:
+      - hub_net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    volumes:
+      - redis-data:/data
+
+  dashboard-portal:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: secure_dashboard_portal
+    env_file:
+      - .env
+    depends_on:
+      redis:
+        condition: service_healthy
+    ports:
+      - '5500:5500'
+    networks:
+      - hub_net
+    volumes:
+      - ./app:/app/app
+      - ./logs:/app/logs
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5500/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+volumes:
+  redis-data:
+    driver: local
+
+networks:
+  hub_net:
+    name: marketing-data-automation_flask_net
+    external: true

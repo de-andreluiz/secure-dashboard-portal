@@ -365,12 +365,11 @@ document.addEventListener('DOMContentLoaded', function() {
 
 function buscarUsuariosDashboard(codigo) {
     var tbody = document.getElementById('usuarios-tbody-' + codigo);
-    var searchInput = document.getElementById('search-users-' + codigo);
-    
-    if (!tbody || !searchInput) {
+
+    if (!tbody) {
         return;
     }
-    
+
     // Mostrar indicador de carregamento
     tbody.innerHTML = `
         <tr>
@@ -386,12 +385,6 @@ function buscarUsuariosDashboard(codigo) {
     // Buscar usuários via AJAX - esta chamada retorna dados reais do banco de dados
     var xhr = new XMLHttpRequest();
     var url = '/api/dashboard/' + codigo + '/usuarios';
-    
-    // Adicionar parâmetro de busca se houver texto no campo
-    var termoBusca = searchInput.value.trim();
-    if (termoBusca) {
-        url += '?q=' + encodeURIComponent(termoBusca);
-    }
     
     // Obter o token CSRF
     var csrfToken = '';

@@ -18,7 +18,12 @@ app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_port=1, x_
 
 configure_app(app)
 
-CORS(app, resources={r"/*": {"origins": "*"}}, supports_credentials=True)
+_allowed_origins = [
+    origin.strip() for origin in os.environ.get(
+        "ALLOWED_ORIGINS", "http://localhost:5500,https://dashboard.oxen.local"
+    ).split(",") if origin.strip()
+]
+CORS(app, resources={r"/*": {"origins": _allowed_origins}}, supports_credentials=True)
 
 compress = Compress()
 compress.init_app(app)
@@ -38,7 +43,7 @@ limiter = Limiter(
     app=app,
     key_func=get_remote_address,
     default_limits=["500 per day", "100 per hour"],
-    storage_uri="memory://",
+    storage_uri=os.environ.get('REDIS_URL', 'redis://redis:6379/0'),
     storage_options={},
     strategy="fixed-window"
 )

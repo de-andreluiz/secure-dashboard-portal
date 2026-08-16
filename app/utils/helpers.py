@@ -1,12 +1,14 @@
 import re
 import bcrypt
 import time
+import json
 import secrets
 from urllib.parse import urlparse
 from flask import request, session
 from datetime import datetime
-from app.config.config import ALLOWED_DOMAINS, login_attempts, account_lockouts, MAX_ATTEMPTS, BASE_LOCKOUT_TIME, MAX_LOCKOUT_TIME
+from app.config.config import ALLOWED_DOMAINS, MAX_ATTEMPTS, BASE_LOCKOUT_TIME, MAX_LOCKOUT_TIME
 from app.utils.logging_setup import log_error, log_security_event, log_debug
+from app.utils.redis_client import redis_client
 
 def is_safe_url(url, allow_empty=False):
     """Verifica se uma URL é segura e permitida"""
@@ -68,86 +70,68 @@ def sanitize_input(input_string):
     
     # Remover todos os tipos de espaços em branco antes e depois
     sanitized = sanitized.strip()
-    
-    # Remover palavras-chave SQL (mais abrangente)
-    sql_patterns = [
-        r'\bSELECT\b', r'\bINSERT\b', r'\bUPDATE\b', r'\bDELETE\b', r'\bDROP\b', 
-        r'\bUNION\b', r'\bOR\s+[\d\'"]+=[\d\'"]+\b', r'\bAND\s+[\d\'"]+=[\d\'"]+\b', 
-        r'\bEXEC\b', r'\bXP_\w+\b', r'\bSYS\w+\b', r'\bMASTER\b', r'\bINFORMATION_SCHEMA\b',
-        r'\bCREATE\b', r'\bALTER\b', r'\bTRUNCATE\b', r'\bDECLARE\b', r'\bWAITFOR\b'
-    ]
-    for pattern in sql_patterns:
-        sanitized = re.sub(pattern, '', sanitized, flags=re.IGNORECASE)
-    
+
+    # Nota: proteção contra SQL injection vem das queries parametrizadas
+    # (psycopg2, placeholders %s), não de filtrar palavras aqui - uma blacklist
+    # de palavras-chave é contornável e só corrompe entradas legítimas que
+    # contenham essas palavras (nomes, buscas). Esta função cuida apenas de
+    # normalização/tamanho e de caracteres de controle.
+
     # Remover caracteres de controle e formatação
     sanitized = sanitized.replace('\n', '').replace('\r', '').replace('\t', '')
     sanitized = re.sub(r'[\x00-\x1F\x7F]', '', sanitized)
-    
-    # Remover comentários SQL
-    sanitized = re.sub(r'--.*', '', sanitized)
-    sanitized = re.sub(r'/\*.*?\*/', '', sanitized, flags=re.DOTALL)
-    
+
     return sanitized.strip()
 
 def hash_password(password):
     """Gera um hash bcrypt para a senha fornecida."""
-    import bcrypt as bcrypt_module
-    if isinstance(password, bytes):
-        password = password.decode('utf-8')
-    # python-bcrypt: hashpw(senha_string, salt_string) -> retorna string
-    return bcrypt_module.hashpw(password, bcrypt_module.gensalt(12))
+    import bcrypt
+    if isinstance(password, str):
+        password = password.encode('utf-8')
+    return bcrypt.hashpw(password, bcrypt.gensalt(12)).decode('utf-8')
 
 def verify_password(stored_hash, provided_password):
-    """Verifica se a senha fornecida corresponde ao hash armazenado."""
-    # Import global para evitar problemas de escopo
-    import bcrypt as bcrypt_module
-    
-    # Verificar primeiro se a senha armazenada parece ser um hash bcrypt
-    if stored_hash and isinstance(stored_hash, str) and stored_hash.startswith('$2'):
-        # Para python-bcrypt: gerar hash da senha fornecida com o salt do hash armazenado
-        try:
-            # Extrair o salt do hash armazenado (primeiros 29 caracteres)
-            salt = stored_hash[:29]
-            # Gerar hash da senha fornecida com o mesmo salt
-            new_hash = bcrypt_module.hashpw(provided_password, salt)
-            # Comparar os hashes
-            return new_hash == stored_hash
-        except Exception as e:
-            # Log do erro para debug
-            from app.utils.logging_setup import log_error
-            log_error(f"[ERRO] Falha na verificação bcrypt: {e}")
-            return False
-    else:
-        # Se não for bcrypt, faça uma comparação simples de strings
-        # Este é o caso das senhas de 6 dígitos no banco
-        if isinstance(stored_hash, bytes):
-            stored_hash = stored_hash.decode('utf-8')
-        if isinstance(provided_password, bytes):
-            provided_password = provided_password.decode('utf-8')
-        return stored_hash == provided_password
+    """Verifica se a senha fornecida corresponde ao hash armazenado. Só aceita bcrypt."""
+    if not stored_hash or not isinstance(stored_hash, str) or not stored_hash.startswith('$2'):
+        return False
+
+    import bcrypt
+    try:
+        if isinstance(provided_password, str):
+            provided_password = provided_password.encode('utf-8')
+        return bcrypt.checkpw(provided_password, stored_hash.encode('utf-8'))
+    except Exception as e:
+        from app.utils.logging_setup import log_error
+        log_error(f"[ERRO] Falha na verificação bcrypt: {e}")
+        return False
+
+SESSION_IDLE_TIMEOUT = 1800  # 30 minutos - mesmo valor usado em app/routes/security.py (api_ping)
 
 def check_session_expiry():
-    """Verifica se a sessão do usuário expirou"""
+    """Verifica se a sessão do usuário expirou por inatividade."""
     try:
         # Log para diagnóstico
         log_debug(f"[DEBUG] Iniciando verificação de sessão. Keys na sessão: {list(session.keys() if session else [])}")
-        
+
         if 'autenticado' not in session:
             log_debug("[DEBUG] Verificação de sessão falhou: 'autenticado' não está na sessão")
             return False
-        
+
         if not session.get('autenticado'):
             log_debug("[DEBUG] Verificação de sessão falhou: 'autenticado' é falso")
             return False
-        
-        # Atualizar sempre o timestamp da sessão para evitar expiração
+
         now = datetime.now().timestamp()
+        last_activity = session.get('last_activity', now)
+
+        if now - last_activity > SESSION_IDLE_TIMEOUT:
+            log_debug(f"[DEBUG] Sessão expirada por inatividade ({int(now - last_activity)}s)")
+            session.clear()
+            return False
+
         session['last_activity'] = now
         session.modified = True
-        
-        # Verificação de tempo desabilitada temporariamente para evitar problemas
-        # A atualização regular do timestamp acima já deve ser suficiente
-        
+
         return True
     except Exception as e:
         log_error(f"[ERRO] Exceção na verificação de sessão: {str(e)}")
@@ -160,63 +144,74 @@ def calculate_lockout_time(attempts):
     # Limitar ao máximo de 24 horas
     return min(BASE_LOCKOUT_TIME * (2 ** (attempts - MAX_ATTEMPTS)), MAX_LOCKOUT_TIME)
 
+def _get_attempts(key):
+    """Lê (tentativas, timestamp_de_desbloqueio) do Redis para uma chave de bloqueio."""
+    raw = redis_client.get(key)
+    if not raw:
+        return None
+    attempts, lockout_time = json.loads(raw)
+    return attempts, lockout_time
+
 def check_login_attempts(ip_address, cpf=None):
-    """Verifica tentativas de login e aplica bloqueio progressivo"""
+    """Verifica tentativas de login e aplica bloqueio progressivo.
+
+    Usa Redis (compartilhado entre todos os workers/processos do Gunicorn) em vez de
+    memória local, para que o limite de tentativas valha de fato para o servidor como
+    um todo, não por worker.
+    """
     current_time = time.time()
-    
-    # Verificar bloqueio de IP
-    if ip_address in login_attempts:
-        attempts, lockout_time = login_attempts[ip_address]
-        
-        # Verifica se o IP está bloqueado
-        if attempts >= MAX_ATTEMPTS and current_time < lockout_time:
-            remaining_time = int(lockout_time - current_time)
-            log_security_event(f"Tentativa de login com IP bloqueado: {ip_address}", "WARNING")
-            return False, remaining_time
-    
-    # Verificar bloqueio de conta
-    if cpf and cpf in account_lockouts:
-        attempts, lockout_time = account_lockouts[cpf]
-        
-        # Verifica se a conta está bloqueada
-        if attempts >= MAX_ATTEMPTS and current_time < lockout_time:
-            remaining_time = int(lockout_time - current_time)
-            from app.utils.logging_setup import mask_cpf
-            log_security_event(f"Tentativa de login em conta bloqueada: {mask_cpf(cpf)}", "WARNING")
-            return False, remaining_time
-    
-    return True, 0
+
+    try:
+        # Verificar bloqueio de IP
+        ip_data = _get_attempts(f"login_attempts:ip:{ip_address}")
+        if ip_data:
+            attempts, lockout_time = ip_data
+            if attempts >= MAX_ATTEMPTS and current_time < lockout_time:
+                remaining_time = int(lockout_time - current_time)
+                log_security_event(f"Tentativa de login com IP bloqueado: {ip_address}", "WARNING")
+                return False, remaining_time
+
+        # Verificar bloqueio de conta
+        if cpf:
+            cpf_data = _get_attempts(f"login_attempts:cpf:{cpf}")
+            if cpf_data:
+                attempts, lockout_time = cpf_data
+                if attempts >= MAX_ATTEMPTS and current_time < lockout_time:
+                    remaining_time = int(lockout_time - current_time)
+                    from app.utils.logging_setup import mask_cpf
+                    log_security_event(f"Tentativa de login em conta bloqueada: {mask_cpf(cpf)}", "WARNING")
+                    return False, remaining_time
+
+        return True, 0
+    except Exception as e:
+        log_error(f"[ERRO] Falha ao consultar Redis para bloqueio de login: {e}")
+        return True, 0
 
 def record_failed_attempt(ip_address, cpf=None):
-    """Registra uma tentativa de login falha"""
+    """Registra uma tentativa de login falha, persistindo no Redis."""
     current_time = time.time()
-    
-    # Registrar falha para o IP
-    if ip_address in login_attempts:
-        attempts, _ = login_attempts[ip_address]
-        attempts += 1
-    else:
-        attempts = 1
-    
-    # Calcula tempo de bloqueio com base no número de tentativas
-    lockout_time = current_time + calculate_lockout_time(attempts)
-    login_attempts[ip_address] = (attempts, lockout_time)
-    
-    # Registrar falha para o CPF, se fornecido
-    if cpf:
-        if cpf in account_lockouts:
-            acc_attempts, _ = account_lockouts[cpf]
-            acc_attempts += 1
-        else:
-            acc_attempts = 1
-        
-        # Bloqueio mais longo para contas específicas
-        acc_lockout_time = current_time + calculate_lockout_time(acc_attempts)
-        account_lockouts[cpf] = (acc_attempts, acc_lockout_time)
-        
-        if acc_attempts >= MAX_ATTEMPTS:
-            from app.utils.logging_setup import mask_cpf
-            log_security_event(f"Conta bloqueada após {acc_attempts} tentativas: {mask_cpf(cpf)}", "WARNING")
+
+    try:
+        ip_key = f"login_attempts:ip:{ip_address}"
+        ip_data = _get_attempts(ip_key)
+        attempts = (ip_data[0] + 1) if ip_data else 1
+
+        lockout_time = current_time + calculate_lockout_time(attempts)
+        redis_client.set(ip_key, json.dumps([attempts, lockout_time]), ex=MAX_LOCKOUT_TIME)
+
+        if cpf:
+            cpf_key = f"login_attempts:cpf:{cpf}"
+            cpf_data = _get_attempts(cpf_key)
+            acc_attempts = (cpf_data[0] + 1) if cpf_data else 1
+
+            acc_lockout_time = current_time + calculate_lockout_time(acc_attempts)
+            redis_client.set(cpf_key, json.dumps([acc_attempts, acc_lockout_time]), ex=MAX_LOCKOUT_TIME)
+
+            if acc_attempts >= MAX_ATTEMPTS:
+                from app.utils.logging_setup import mask_cpf
+                log_security_event(f"Conta bloqueada após {acc_attempts} tentativas: {mask_cpf(cpf)}", "WARNING")
+    except Exception as e:
+        log_error(f"[ERRO] Falha ao registrar tentativa de login no Redis: {e}")
 
 def generate_nonce():
     """Gera um nonce aleatório para usar com CSP"""

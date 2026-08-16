@@ -1,7 +1,6 @@
 from flask import render_template, redirect, url_for, session, make_response, request, jsonify, Response
 import os
 import json
-import pyodbc
 import re
 import requests
 from markupsafe import escape
@@ -9,8 +8,8 @@ import datetime
 
 from app import app, limiter, csrf
 from flask_wtf.csrf import validate_csrf
-from app.config.config import CONN_LOCAL, DASHBOARD_LIMIT, API_LIMIT
-from app.utils.db import get_conn
+from app.config.config import DASHBOARD_LIMIT, API_LIMIT
+from app.utils.db import get_conn, connect
 from app.utils.http import ok, error
 from app.utils.csrf import require_csrf
 from app.utils.cpf import cpf_variants, only_digits
@@ -69,12 +68,12 @@ def dashboard():
         is_user_admin = False
         
         try:
-            conn = pyodbc.connect(CONN_LOCAL, timeout=3)
+            conn = connect(timeout=3)
             cursor = conn.cursor()
-            cursor.execute("SELECT RA_NOME FROM USERS_DASHBOARD WHERE USUARIO = ?", cpf)
+            cursor.execute("SELECT ra_nome FROM users_dashboard WHERE usuario = %s", (cpf,))
             usuario_row = cursor.fetchone()
             if usuario_row:
-                nome_usuario = usuario_row.RA_NOME
+                nome_usuario = usuario_row.ra_nome
             
             is_user_admin = is_admin(cpf)
             conn.close()
@@ -150,30 +149,30 @@ def diagnostico_dashboard(codigo):
     cpf = session.get('cpf')
     if cpf:
         try:
-            conn = pyodbc.connect(CONN_LOCAL, timeout=5)
+            conn = connect(timeout=5)
             cursor = conn.cursor()
-            
+
             cursor.execute("""
-                SELECT 1 FROM USER_DASHBOARD_ACCESS_MANUAL 
-                WHERE CPF = ? AND CODIGO_DASH = ?
-            """, cpf, codigo)
-            
+                SELECT 1 FROM user_dashboard_access_manual
+                WHERE cpf = %s AND codigo_dash = %s
+            """, (cpf, codigo))
+
             access_result = cursor.fetchone()
             resultado["user_has_access"] = bool(access_result)
             resultado["db_check"]["access_check"] = "success"
-            
+
             cursor.execute("""
-                SELECT NOME, URL, ATIVO 
-                FROM SYSTEM_DASHBOARDS
-                WHERE CODIGO = ?
-            """, codigo)
-            
+                SELECT nome, url, ativo
+                FROM system_dashboards
+                WHERE codigo = %s
+            """, (codigo,))
+
             dash_result = cursor.fetchone()
             if dash_result:
                 resultado["db_check"]["dashboard_exists"] = True
-                resultado["db_check"]["dashboard_name"] = dash_result.NOME
-                resultado["db_check"]["dashboard_active"] = dash_result.ATIVO == 1
-                resultado["db_check"]["dashboard_has_url"] = bool(dash_result.URL)
+                resultado["db_check"]["dashboard_name"] = dash_result.nome
+                resultado["db_check"]["dashboard_active"] = dash_result.ativo == 1
+                resultado["db_check"]["dashboard_has_url"] = bool(dash_result.url)
             else:
                 resultado["db_check"]["dashboard_exists"] = False
             
@@ -212,18 +211,18 @@ def acessar_dashboard(codigo):
         log_debug(f"[DEBUG] Dashboards disponíveis: {list(DASHBOARDS.keys())}")
         
         try:
-            conn = pyodbc.connect(CONN_LOCAL, timeout=5)
+            conn = connect(timeout=5)
             cursor = conn.cursor()
-            cursor.execute("SELECT CODIGO, NOME, URL, ATIVO FROM SYSTEM_DASHBOARDS WHERE CODIGO = ?", codigo)
+            cursor.execute("SELECT codigo, nome, url, ativo FROM system_dashboards WHERE codigo = %s", (codigo,))
             row = cursor.fetchone()
-            
-            if row and row.ATIVO == 1:
+
+            if row and row.ativo == 1:
                 log_debug(f"[DEBUG] Dashboard encontrado diretamente no banco: {codigo}")
                 dashboard = {
-                    'codigo': row.CODIGO,
-                    'nome': row.NOME,
-                    'url': row.URL,
-                    'ativo': row.ATIVO == 1
+                    'codigo': row.codigo,
+                    'nome': row.nome,
+                    'url': row.url,
+                    'ativo': row.ativo == 1
                 }
                 conn.close()
             else:
@@ -256,22 +255,22 @@ def acessar_dashboard(codigo):
     
     conn = None
     try:
-        conn = pyodbc.connect(CONN_LOCAL, timeout=5)
+        conn = connect(timeout=5)
         cursor = conn.cursor()
-        
+
         cursor.execute("""
-            SELECT 1 FROM USER_DASHBOARD_ACCESS_MANUAL 
-            WHERE CPF = ? AND CODIGO_DASH = ?
-        """, cpf, codigo)
-        
+            SELECT 1 FROM user_dashboard_access_manual
+            WHERE cpf = %s AND codigo_dash = %s
+        """, (cpf, codigo))
+
         result = cursor.fetchone()
         if not result:
             log_debug(f"[ALERTA] Tentativa de acesso não autorizado ao dashboard: {codigo} por CPF: {mask_cpf(cpf)}")
-            return render_template('error.html', 
+            return render_template('error.html',
                                error_title="Acesso negado",
                                error_message="Você não tem permissão para acessar este dashboard.",
                                back_url=url_for('dashboard'))
-            
+
         log_info(f"[INFO] Acesso autorizado ao dashboard: {codigo} por CPF: {mask_cpf(cpf)}")
     except Exception as e:
         log_error(f"[ERRO] Falha ao verificar permissão para dashboard: {str(e)}")
@@ -347,30 +346,30 @@ def powerbi_proxy(codigo):
     is_dashboard_active = False
     
     try:
-        conn = pyodbc.connect(CONN_LOCAL, timeout=5)
+        conn = connect(timeout=5)
         cursor = conn.cursor()
-        
+
         cursor.execute("""
-            SELECT 1 FROM USER_DASHBOARD_ACCESS_MANUAL 
-            WHERE CPF = ? AND CODIGO_DASH = ?
-        """, cpf, codigo)
-        
+            SELECT 1 FROM user_dashboard_access_manual
+            WHERE cpf = %s AND codigo_dash = %s
+        """, (cpf, codigo))
+
         if not cursor.fetchone():
             log_debug(f"[ALERTA] Tentativa de acesso não autorizado ao proxy do dashboard: {codigo} por CPF: {mask_cpf(cpf)}")
-            return render_template('error.html', 
+            return render_template('error.html',
                                error_title="Acesso negado",
                                error_message="Você não tem permissão para acessar este dashboard.",
                                back_url=url_for('dashboard'))
-        
+
         cursor.execute("""
-            SELECT URL, ATIVO FROM SYSTEM_DASHBOARDS
-            WHERE CODIGO = ?
-        """, codigo)
-        
+            SELECT url, ativo FROM system_dashboards
+            WHERE codigo = %s
+        """, (codigo,))
+
         dash_row = cursor.fetchone()
         if dash_row:
-            dashboard_url = dash_row.URL
-            is_dashboard_active = dash_row.ATIVO == 1
+            dashboard_url = dash_row.url
+            is_dashboard_active = dash_row.ativo == 1
             log_info(f"[INFO] Dashboard {codigo} encontrado no banco: URL={dashboard_url}, Ativo={is_dashboard_active}")
     except Exception as e:
         log_error(f"[ERRO] Falha ao verificar permissão ou dados para proxy do dashboard: {str(e)}")
@@ -454,19 +453,19 @@ def get_dashboard_link(codigo):
     
     conn = None
     try:
-        conn = pyodbc.connect(CONN_LOCAL, timeout=5)
+        conn = connect(timeout=5)
         cursor = conn.cursor()
-        
+
         cursor.execute("""
-            SELECT 1 FROM USER_DASHBOARD_ACCESS_MANUAL 
-            WHERE CPF = ? AND CODIGO_DASH = ?
-        """, cpf, codigo)
-        
+            SELECT 1 FROM user_dashboard_access_manual
+            WHERE cpf = %s AND codigo_dash = %s
+        """, (cpf, codigo))
+
         result = cursor.fetchone()
         if not result:
             log_error(f"[ERRO] Usuário {mask_cpf(cpf)} não tem permissão para o dashboard {codigo} (verificação direta)")
             return jsonify({"error": "Acesso negado a este dashboard"}), 403
-            
+
         log_info(f"[INFO] Permissão verificada no banco para {codigo}")
     except Exception as e:
         log_error(f"[ERRO] Falha ao verificar permissão diretamente no banco: {str(e)}")
@@ -525,23 +524,17 @@ def get_dashboard_link(codigo):
 @limiter.limit(API_LIMIT)
 def obter_usuarios_dashboard(codigo):
     """API para buscar usuários que têm acesso a um dashboard específico"""
-    
-    
-    # TEMPORÁRIO: Desabilitar verificação de autenticação para fins de depuração
-    
-    
-    # Verificar se o usuário está autenticado, mas não bloquear se não estiver
-    autenticado = session.get('autenticado', False)
-    if not autenticado:
-        pass
-    
-    # Verificar se o usuário é administrador, mas não bloquear se não for
+
+    if not session.get('autenticado') or not check_session_expiry():
+        log_error("[ERRO] Tentativa de acesso não autenticado à API de usuários do dashboard")
+        return jsonify({"error": "Não autorizado"}), 401
+
     cpf = session.get('cpf', '')
-    admin = is_admin(cpf)
-    if not admin:
-        pass
-    
-    is_valid, sanitized_codigo = validate_input(codigo, 'string', min_length=1, max_length=50, 
+    if not is_admin(cpf):
+        log_error(f"[ERRO] Usuário {mask_cpf(cpf)} tentou acessar usuários de dashboard sem permissão")
+        return jsonify({"error": "Acesso negado. É necessário ser administrador."}), 403
+
+    is_valid, sanitized_codigo = validate_input(codigo, 'string', min_length=1, max_length=50,
                                     allowed_pattern=r'^[A-Za-z0-9_\-]+$')
     
     if not is_valid:
@@ -551,19 +544,19 @@ def obter_usuarios_dashboard(codigo):
     log_info(f"[INFO] Buscando usuários do dashboard {codigo}")
     
     try:
-        conn = pyodbc.connect(CONN_LOCAL, timeout=5)
+        conn = connect(timeout=5)
         cursor = conn.cursor()
-        
+
         query = """
-            SELECT a.CPF, COALESCE(u.RA_NOME, 'Cadastro não ativo') AS RA_NOME
-            FROM USER_DASHBOARD_ACCESS_MANUAL a
-            LEFT JOIN USERS_DASHBOARD u ON u.USUARIO = a.CPF
-            WHERE a.CODIGO_DASH = ?
-            ORDER BY COALESCE(u.RA_NOME, a.CPF)
+            SELECT a.cpf, COALESCE(u.ra_nome, 'Cadastro não ativo') AS ra_nome
+            FROM user_dashboard_access_manual a
+            LEFT JOIN users_dashboard u ON u.usuario = a.cpf
+            WHERE a.codigo_dash = %s
+            ORDER BY COALESCE(u.ra_nome, a.cpf)
         """
-        
+
         log_debug(f"[DEBUG] Executando consulta: {query} para código {codigo}")
-        cursor.execute(query, codigo)
+        cursor.execute(query, (codigo,))
         
         usuarios = []
         for row in cursor.fetchall():
@@ -662,10 +655,10 @@ def remover_usuario_dashboard(codigo):
             log_info(f"[REMOVER_USUARIO] Verificando acesso no DB: CPF padded={cpf_padded}, stripped={cpf_stripped}, codigo={codigo}")
             cursor.execute(
                 """
-                SELECT 1 FROM USER_DASHBOARD_ACCESS_MANUAL 
-                WHERE (CPF = ? OR CPF = ?) AND CODIGO_DASH = ?
+                SELECT 1 FROM user_dashboard_access_manual
+                WHERE (cpf = %s OR cpf = %s) AND codigo_dash = %s
                 """,
-                cpf_padded, cpf_stripped, codigo,
+                (cpf_padded, cpf_stripped, codigo),
             )
             if not cursor.fetchone():
                 log_error(f"[REMOVER_USUARIO] Usuário não encontrado no dashboard {codigo}")
@@ -673,10 +666,10 @@ def remover_usuario_dashboard(codigo):
             log_info(f"[REMOVER_USUARIO] Usuário encontrado, prosseguindo com a remoção")
             cursor.execute(
                 """
-                DELETE FROM USER_DASHBOARD_ACCESS_MANUAL 
-                WHERE (CPF = ? OR CPF = ?) AND CODIGO_DASH = ?
+                DELETE FROM user_dashboard_access_manual
+                WHERE (cpf = %s OR cpf = %s) AND codigo_dash = %s
                 """,
-                cpf_padded, cpf_stripped, codigo,
+                (cpf_padded, cpf_stripped, codigo),
             )
             conn.commit()
             log_info(f"[INFO] Usuário {mask_cpf(cpf_padded)} completamente removido do dashboard {codigo} pelo admin {mask_cpf(cpf_admin)}")
@@ -786,12 +779,12 @@ def adicionar_usuario_dashboard(codigo):
         with get_conn(timeout=5) as conn:
             cursor = conn.cursor()
 
-            # Verificar estrutura da tabela USER_DASHBOARD_ACCESS_MANUAL
-            log_info("[ADICIONAR_USUARIO] Verificando estrutura da tabela USER_DASHBOARD_ACCESS_MANUAL")
+            # Verificar estrutura da tabela user_dashboard_access_manual
+            log_info("[ADICIONAR_USUARIO] Verificando estrutura da tabela user_dashboard_access_manual")
             cursor.execute("""
-                SELECT COLUMN_NAME, DATA_TYPE, CHARACTER_MAXIMUM_LENGTH 
-                FROM INFORMATION_SCHEMA.COLUMNS 
-                WHERE TABLE_NAME = 'USER_DASHBOARD_ACCESS_MANUAL' AND COLUMN_NAME = 'CODIGO_DASH'
+                SELECT column_name, data_type, character_maximum_length
+                FROM information_schema.columns
+                WHERE table_name = 'user_dashboard_access_manual' AND column_name = 'codigo_dash'
             """)
             coluna = cursor.fetchone()
             if coluna:
@@ -801,14 +794,14 @@ def adicionar_usuario_dashboard(codigo):
 
             # Verificar se o usuário existe
             log_info(f"[ADICIONAR_USUARIO] Verificando se o usuário {mask_cpf(cpf_usuario)} existe")
-            cursor.execute("SELECT 1 FROM USERS_DASHBOARD WHERE USUARIO IN (?, ?)", cpf_padded, cpf_stripped)
+            cursor.execute("SELECT 1 FROM users_dashboard WHERE usuario IN (%s, %s)", (cpf_padded, cpf_stripped))
             if not cursor.fetchone():
                 log_error(f"[ADICIONAR_USUARIO] Usuário {mask_cpf(cpf_usuario)} não encontrado")
                 return error("Usuário não encontrado", 404)
 
             # Verificar se o dashboard existe
             log_info(f"[ADICIONAR_USUARIO] Verificando se o dashboard {codigo} existe")
-            cursor.execute("SELECT 1 FROM SYSTEM_DASHBOARDS WHERE CODIGO = ?", codigo)
+            cursor.execute("SELECT 1 FROM system_dashboards WHERE codigo = %s", (codigo,))
             if not cursor.fetchone():
                 log_error(f"[ADICIONAR_USUARIO] Dashboard {codigo} não encontrado")
                 return error("Dashboard não encontrado ou inativo", 404)
@@ -817,10 +810,10 @@ def adicionar_usuario_dashboard(codigo):
             log_info(f"[ADICIONAR_USUARIO] Verificando se já existe relacionamento entre {mask_cpf(cpf_usuario)} e {codigo}")
             cursor.execute(
                 """
-                SELECT 1 FROM USER_DASHBOARD_ACCESS_MANUAL 
-                WHERE (CPF = ? OR CPF = ?) AND CODIGO_DASH = ?
+                SELECT 1 FROM user_dashboard_access_manual
+                WHERE (cpf = %s OR cpf = %s) AND codigo_dash = %s
                 """,
-                cpf_padded, cpf_stripped, codigo,
+                (cpf_padded, cpf_stripped, codigo),
             )
 
             if cursor.fetchone():
@@ -832,11 +825,11 @@ def adicionar_usuario_dashboard(codigo):
             try:
                 cursor.execute(
                     """
-                    INSERT INTO USER_DASHBOARD_ACCESS_MANUAL 
-                    (CPF, CODIGO_DASH, DATA_ATRIBUICAO, USUARIO_ATRIBUIDOR, ATIVO)
-                    VALUES (?, ?, GETDATE(), ?, 1)
+                    INSERT INTO user_dashboard_access_manual
+                    (cpf, codigo_dash, data_atribuicao, usuario_atribuidor, ativo)
+                    VALUES (%s, %s, NOW(), %s, 1)
                     """,
-                    cpf_padded, codigo, cpf_admin,
+                    (cpf_padded, codigo, cpf_admin),
                 )
 
                 conn.commit()
@@ -845,10 +838,10 @@ def adicionar_usuario_dashboard(codigo):
                 # Verificar se o registro foi realmente inserido
                 cursor.execute(
                     """
-                    SELECT 1 FROM USER_DASHBOARD_ACCESS_MANUAL 
-                    WHERE (CPF = ? OR CPF = ?) AND CODIGO_DASH = ?
+                    SELECT 1 FROM user_dashboard_access_manual
+                    WHERE (cpf = %s OR cpf = %s) AND codigo_dash = %s
                     """,
-                    cpf_padded, cpf_stripped, codigo,
+                    (cpf_padded, cpf_stripped, codigo),
                 )
 
                 if cursor.fetchone():
@@ -881,29 +874,29 @@ def listar_dashboards():
     log_info(f"[INFO] Listando dashboards disponíveis para o administrador {mask_cpf(cpf)}")
     
     try:
-        conn = pyodbc.connect(CONN_LOCAL, timeout=10)
+        conn = connect(timeout=10)
         cursor = conn.cursor()
-        
+
         cursor.execute("""
-            SELECT D.CODIGO, D.NOME, D.URL, D.ATIVO, 
-                   (SELECT COUNT(*) FROM USER_DASHBOARD_ACCESS_MANUAL 
-                    WHERE CODIGO_DASH = D.CODIGO) AS NUM_USUARIOS
-            FROM SYSTEM_DASHBOARDS D
-            ORDER BY D.NOME
+            SELECT d.codigo, d.nome, d.url, d.ativo,
+                   (SELECT COUNT(*) FROM user_dashboard_access_manual
+                    WHERE codigo_dash = d.codigo) AS num_usuarios
+            FROM system_dashboards d
+            ORDER BY d.nome
         """)
-        
+
         dashboards = []
         for row in cursor.fetchall():
             dashboards.append({
-                "codigo": row.CODIGO,
-                "nome": row.NOME,
-                "url": row.URL,
-                "ativo": row.ATIVO == 1,
-                "usuarios": row.NUM_USUARIOS or 0
+                "codigo": row.codigo,
+                "nome": row.nome,
+                "url": row.url,
+                "ativo": row.ativo == 1,
+                "usuarios": row.num_usuarios or 0
             })
-        
+
         conn.close()
-        
+
         log_info(f"[INFO] Retornando {len(dashboards)} dashboards")
         return jsonify(dashboards)
         
@@ -928,21 +921,22 @@ def api_diagnostico():
     import platform
     import flask
     import os
-    
+    import psycopg2
+
     info = {
         "python_version": sys.version,
         "platform": platform.platform(),
         "flask_version": flask.__version__,
-        "pyodbc_version": pyodbc.version if hasattr(pyodbc, 'version') else "Desconhecido",
+        "psycopg2_version": psycopg2.__version__,
         "env_variables": {k: v for k, v in os.environ.items() if k.startswith('FLASK_') or k.startswith('PYTHON')}
     }
-    
+
     try:
-        conn = pyodbc.connect(CONN_LOCAL, timeout=5)
+        conn = connect(timeout=5)
         cursor = conn.cursor()
-        cursor.execute("SELECT @@version as version")
+        cursor.execute("SELECT version() as version")
         row = cursor.fetchone()
-        info["sql_server_version"] = row.version if row else "Desconhecido"
+        info["postgres_version"] = row.version if row else "Desconhecido"
         conn.close()
         info["database_connection"] = "OK"
     except Exception as e:
@@ -975,29 +969,29 @@ def obter_dashboard(codigo):
     log_info(f"[INFO] Obtendo dados do dashboard {codigo}")
     
     try:
-        conn = pyodbc.connect(CONN_LOCAL, timeout=10)
+        conn = connect(timeout=10)
         cursor = conn.cursor()
-        
+
         cursor.execute("""
-            SELECT D.CODIGO, D.NOME, D.URL, D.ATIVO, 
-                   (SELECT COUNT(*) FROM USER_DASHBOARD_ACCESS_MANUAL 
-                    WHERE CODIGO_DASH = D.CODIGO) AS NUM_USUARIOS
-            FROM SYSTEM_DASHBOARDS D
-            WHERE D.CODIGO = ?
-        """, codigo)
-        
+            SELECT d.codigo, d.nome, d.url, d.ativo,
+                   (SELECT COUNT(*) FROM user_dashboard_access_manual
+                    WHERE codigo_dash = d.codigo) AS num_usuarios
+            FROM system_dashboards d
+            WHERE d.codigo = %s
+        """, (codigo,))
+
         row = cursor.fetchone()
         conn.close()
-        
+
         if not row:
             return jsonify({"error": "Dashboard não encontrado"}), 404
-        
+
         dashboard = {
-            "codigo": row.CODIGO,
-            "nome": row.NOME,
-            "url": row.URL,
-            "ativo": row.ATIVO == 1,
-            "usuarios": row.NUM_USUARIOS or 0
+            "codigo": row.codigo,
+            "nome": row.nome,
+            "url": row.url,
+            "ativo": row.ativo == 1,
+            "usuarios": row.num_usuarios or 0
         }
         
         log_info(f"[INFO] Retornando dados do dashboard {codigo}")
@@ -1041,22 +1035,22 @@ def alternar_status_dashboard():
     log_info(f"[INFO] Alternando status do dashboard {codigo} para {'ativo' if novo_status else 'inativo'}")
     
     try:
-        conn = pyodbc.connect(CONN_LOCAL, timeout=10)
+        conn = connect(timeout=10)
         cursor = conn.cursor()
-        
-        cursor.execute("SELECT 1 FROM SYSTEM_DASHBOARDS WHERE CODIGO = ?", codigo)
+
+        cursor.execute("SELECT 1 FROM system_dashboards WHERE codigo = %s", (codigo,))
         if not cursor.fetchone():
             conn.close()
             return jsonify({"error": "Dashboard não encontrado"}), 404
-        
+
         cursor.execute("""
-            UPDATE SYSTEM_DASHBOARDS 
-            SET ATIVO = ?, 
-                ULTIMA_ATUALIZACAO = GETDATE(),
-                USUARIO_ATUALIZADOR = ?
-            WHERE CODIGO = ?
-        """, 1 if novo_status else 0, cpf, codigo)
-        
+            UPDATE system_dashboards
+            SET ativo = %s,
+                ultima_atualizacao = NOW(),
+                usuario_atualizador = %s
+            WHERE codigo = %s
+        """, (1 if novo_status else 0, cpf, codigo))
+
         conn.commit()
         log_info(f"[INFO] Dashboard {codigo} {'ativado' if novo_status else 'desativado'} pelo admin {mask_cpf(cpf)}")
         
@@ -1109,34 +1103,34 @@ def criar_dashboard():
     log_info(f"[INFO] Criando novo dashboard: {nome}")
     
     try:
-        conn = pyodbc.connect(CONN_LOCAL, timeout=10)
+        conn = connect(timeout=10)
         cursor = conn.cursor()
-        
+
         codigo_base = re.sub(r'[^A-Za-z0-9]', '', nome).upper()
         if not codigo_base:
             codigo_base = "DASHBOARD"
-        
+
         codigo = codigo_base
         num = 1
-        
+
         while True:
-            cursor.execute("SELECT 1 FROM SYSTEM_DASHBOARDS WHERE CODIGO = ?", codigo)
+            cursor.execute("SELECT 1 FROM system_dashboards WHERE codigo = %s", (codigo,))
             if not cursor.fetchone():
                 break
-            
+
             codigo = f"{codigo_base}{num}"
             num += 1
-            
+
             if num > 100:
                 conn.close()
                 return jsonify({"error": "Não foi possível gerar um código único para o dashboard"}), 500
-        
+
         cursor.execute("""
-            INSERT INTO SYSTEM_DASHBOARDS 
-            (CODIGO, NOME, URL, ATIVO, DATA_CRIACAO, USUARIO_ATUALIZADOR)
-            VALUES (?, ?, ?, ?, GETDATE(), ?)
-        """, codigo, nome, url, 1 if ativo else 0, cpf)
-        
+            INSERT INTO system_dashboards
+            (codigo, nome, url, ativo, data_criacao, usuario_atualizador)
+            VALUES (%s, %s, %s, %s, NOW(), %s)
+        """, (codigo, nome, url, 1 if ativo else 0, cpf))
+
         conn.commit()
         log_info(f"[INFO] Dashboard {codigo} criado pelo admin {mask_cpf(cpf)}")
         
@@ -1214,25 +1208,25 @@ def atualizar_dashboard():
     log_info(f"[INFO] Atualizando dashboard {codigo}")
     
     try:
-        conn = pyodbc.connect(CONN_LOCAL, timeout=10)
+        conn = connect(timeout=10)
         cursor = conn.cursor()
-        
-        cursor.execute("SELECT 1 FROM SYSTEM_DASHBOARDS WHERE CODIGO = ?", codigo)
+
+        cursor.execute("SELECT 1 FROM system_dashboards WHERE codigo = %s", (codigo,))
         if not cursor.fetchone():
             log_error(f"[ERRO] Dashboard não encontrado: {codigo}")
             conn.close()
             return jsonify({"error": "Dashboard não encontrado"}), 404
-        
+
         query = """
-            UPDATE SYSTEM_DASHBOARDS 
-            SET NOME = ?, 
-                URL = ?, 
-                ATIVO = ?,
-                ULTIMA_ATUALIZACAO = GETDATE(),
-                USUARIO_ATUALIZADOR = ?
-            WHERE CODIGO = ?
+            UPDATE system_dashboards
+            SET nome = %s,
+                url = %s,
+                ativo = %s,
+                ultima_atualizacao = NOW(),
+                usuario_atualizador = %s
+            WHERE codigo = %s
         """
-        
+
         if isinstance(ativo, bool):
             ativo_valor = 1 if ativo else 0
         elif isinstance(ativo, (int, float)):
@@ -1241,10 +1235,10 @@ def atualizar_dashboard():
             ativo_valor = 1 if ativo.lower() in ('true', '1', 'yes', 'sim', 't', 'y', 's') else 0
         else:
             ativo_valor = 1
-        
+
         log_info(f"[INFO] Executando query de atualização - Nome: {nome}, URL: {url}, Ativo: {ativo_valor}, Código: {codigo}")
-        cursor.execute(query, nome, url, ativo_valor, cpf, codigo)
-        
+        cursor.execute(query, (nome, url, ativo_valor, cpf, codigo))
+
         conn.commit()
         log_info(f"[INFO] Dashboard {codigo} atualizado pelo admin {mask_cpf(cpf)}")
         

@@ -1,13 +1,10 @@
 import os
-import secrets
 from datetime import timedelta
 import uuid
 from dotenv import load_dotenv
 
 load_dotenv()
 
-login_attempts = {}
-account_lockouts = {}  # Novo: rastrear bloqueios por usuário
 MAX_ATTEMPTS = 3
 BASE_LOCKOUT_TIME = 5 * 60  # 5 minutos inicial
 MAX_LOCKOUT_TIME = 24 * 60 * 60  # Máximo de 24 horas
@@ -25,18 +22,21 @@ LOGIN_LIMIT = "20 per minute"
 API_LIMIT = "60 per minute"
 DASHBOARD_LIMIT = "140 per minute"
 
-CONN_MAIN = (
-    f"Driver={{{os.environ.get('DB_DRIVER')}}};"
-    f"Server={os.environ.get('DB_SERVER')};"
-    f"Database={os.environ.get('DB_NAME')};"
-    f"Uid={os.environ.get('DB_USER')};"
-    f"Pwd={os.environ.get('DB_PASSWORD')};"
-    f"TrustServerCertificate={os.environ.get('DB_TRUST_CERT')};"
-    f"Connection Timeout={os.environ.get('DB_CONN_TIMEOUT', '30')};"
-    f"Login Timeout={os.environ.get('DB_LOGIN_TIMEOUT', '15')};"
-)
+DB_SCHEMA = os.environ.get('DB_SCHEMA', 'secure_dashboard_portal')
 
-CONN_LOCAL = CONN_MAIN
+DB_CONFIG = {
+    "host": os.environ.get('DB_HOST'),
+    "port": int(os.environ.get('DB_PORT', '5432')),
+    "dbname": os.environ.get('DB_NAME'),
+    "user": os.environ.get('DB_USER'),
+    "password": os.environ.get('DB_PASSWORD'),
+    "sslmode": os.environ.get('DB_SSLMODE', 'prefer'),
+    # Isola as tabelas deste app num schema próprio dentro do banco compartilhado,
+    # em vez de misturá-las no "public" junto com outros projetos.
+    "options": f"-c search_path={DB_SCHEMA}",
+}
+
+DB_CONN_TIMEOUT = int(os.environ.get('DB_CONN_TIMEOUT', '10'))
 
 SERVER_START_ID = str(uuid.uuid4())
 
@@ -44,22 +44,35 @@ def configure_app(app):
     """Função para configurar a aplicação Flask com as configurações necessárias"""
     
     app.config['ENV'] = 'production'
-    app.secret_key = os.environ.get('SECRET_KEY', secrets.token_hex(16))
+
+    _secret_key = os.environ.get('SECRET_KEY')
+    if not _secret_key:
+        raise RuntimeError(
+            "SECRET_KEY não configurada. Defina a variável de ambiente SECRET_KEY "
+            "(veja .env.example) antes de iniciar a aplicação - sem isso, cada "
+            "reinício do processo invalidaria todas as sessões e tokens CSRF "
+            "ativos silenciosamente."
+        )
+    app.secret_key = _secret_key
     
-    app.config['SESSION_TYPE'] = 'filesystem'
-    app.config['SESSION_FILE_DIR'] = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'instance', 'flask_session')
+    # Sessão em Redis (compartilhado entre todos os workers/containers) em vez de
+    # arquivo local - evita I/O de disco por requisição e permite escalar para
+    # mais de uma instância da aplicação sem perder sessões.
+    from app.utils.redis_client import redis_client_binary
+    app.config['SESSION_TYPE'] = 'redis'
+    app.config['SESSION_REDIS'] = redis_client_binary
+    app.config['SESSION_KEY_PREFIX'] = 'session:'
     app.config['SESSION_PERMANENT'] = True
     app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(minutes=30)
     app.config['SESSION_COOKIE_NAME'] = 'dashboards_session'
     app.config['SESSION_COOKIE_HTTPONLY'] = True
-    app.config['SESSION_COOKIE_SECURE'] = False
+    # True por padrão (produção normalmente roda atrás de TLS/proxy). Só desligar
+    # via SESSION_COOKIE_SECURE=false em .env para testes locais sem HTTPS.
+    app.config['SESSION_COOKIE_SECURE'] = os.environ.get('SESSION_COOKIE_SECURE', 'true').lower() != 'false'
     app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
     app.config['SESSION_REFRESH_EACH_REQUEST'] = True
     app.config['SESSION_USE_SIGNER'] = True
-    
-    if not os.path.exists(app.config['SESSION_FILE_DIR']):
-        os.makedirs(app.config['SESSION_FILE_DIR'], exist_ok=True)
-    
+
     app.config['SERVER_START_ID'] = SERVER_START_ID
     
     app.config['LOG_DIR'] = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'logs')

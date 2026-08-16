@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>OXEN Dashboards</title>
+    <link rel="icon" href="{{ url_for('static', filename='img/logo.png') }}" type="image/png">
     {% if config.get('ENV') == 'production' %}
     <link rel="stylesheet" href="{{ url_for('static', filename='dist/css/tailwind.min.css') }}">
     {% else %}
@@ -24,23 +25,25 @@
             justify-content: center;
             align-items: center;
             font-family: Arial, Helvetica, sans-serif;
-            background-image: url('/static/img/Background_noLogo.webp');
-            background-size: 100% 100%;
-            background-position: center;
-            background-repeat: no-repeat;
-            background-attachment: fixed;
+            background-color: #ffffff;
             overflow: hidden;
         }
         .login-container {
-            width: 420px;
+            width: 320px;
             max-width: calc(100vw - 32px);
             text-align: center;
             animation: fadeIn 0.8s ease-out;
             transform-origin: center;
             background-color: #ffffff;
-            padding: 28px 26px 24px;
+            padding: 20px 20px 18px;
             border-radius: 8px;
-            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+        }
+        .login-logo {
+            display: block;
+            width: 88px;
+            height: auto;
+            margin: 0 auto 16px;
         }
 
         @keyframes fadeIn {
@@ -76,9 +79,9 @@
 
         .form-group label {
             display: block;
-            margin-bottom: 8px;
+            margin-bottom: 6px;
             color: #3f3f46;
-            font-size: 28px;
+            font-size: 14px;
             font-weight: 500;
             text-align: center;
         }
@@ -86,10 +89,10 @@
         .form-control {
             width: 100%;
             box-sizing: border-box;
-            padding: 14px 12px;
+            padding: 9px 10px;
             border: 1px solid #d1d5db;
             border-radius: 6px;
-            font-size: 30px;
+            font-size: 15px;
             color: #374151;
             background: #f8fafc;
             outline: none;
@@ -102,14 +105,14 @@
 
         .login-button {
             width: 100%;
-            margin-top: 8px;
+            margin-top: 4px;
             border: none;
             border-radius: 6px;
             background-color: #2f64db;
             color: #ffffff;
-            font-size: 28px;
+            font-size: 15px;
             font-weight: 500;
-            padding: 14px 12px;
+            padding: 10px 12px;
             cursor: pointer;
             transition: background-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
         }
@@ -222,7 +225,11 @@
     </script>
 
     <div class="login-container">
-        
+        <img src="{{ url_for('static', filename='img/logo.png') }}"
+             alt="Logo da plataforma"
+             class="login-logo"
+             width="88" height="53" loading="lazy">
+
         {% if error %}
         <div class="error-container bg-red-50 border-l-4 border-red-500 p-4 mb-6 rounded-lg shadow-md flex items-center">
             <span class="material-icons text-red-500 mr-3">error_outline</span>
@@ -255,9 +262,7 @@
     <script src="{{ url_for('static', filename='js/scripts.js') }}" defer nonce="{{ request.csp_nonce }}"></script>
     {% endif %}
     <script src="{{ url_for('static', filename='dist/js/integrity_check.min.js') }}" defer nonce="{{ request.csp_nonce }}"></script>
-    <script src="{{ url_for('static', filename='dist/js/integrity_guard.min.js') }}" defer nonce="{{ request.csp_nonce }}"></script>
-    <script src="{{ url_for('static', filename='dist/js/monitor_security.min.js') }}" defer nonce="{{ request.csp_nonce }}"></script>
-    
+
     <script nonce="{{ request.csp_nonce }}">
         document.addEventListener('DOMContentLoaded', function() {
             const closeErrorBtn = document.getElementById('close-error-btn');

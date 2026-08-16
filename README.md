@@ -38,7 +38,7 @@ O logout limpa estado de sessão e invalida cookie de sessão no cliente.
 ### 3) Fluxo de autorização e entrega de dashboards
 As regras de acesso de dashboards estão em `app/routes/dashboard.py` e `app/models/dashboard.py`:
 - rota `/dashboard` valida autenticação e consistência da sessão;
-- carrega permissões do usuário no SQL Server;
+- carrega permissões do usuário no PostgreSQL;
 - cruza permissões com catálogo ativo em memória;
 - renderiza apenas os dashboards permitidos;
 - bloqueia acesso com código inválido via validação de entrada (`validate_input`) e valida CPF de sessão antes de liberar conteúdo.
@@ -71,7 +71,7 @@ Esses scripts desacoplam tarefas operacionais do runtime web e melhoram estabili
 - **Flask-Limiter**: limitação de taxa por endpoint e por IP.
 - **Flask-Compress**: compressão de respostas HTTP.
 - **Flask-CORS**: política de CORS controlada por configuração.
-- **PyODBC + SQL Server**: acesso a dados de usuários, permissões e catálogos de dashboard.
+- **psycopg2 + PostgreSQL**: acesso a dados de usuários, permissões e catálogos de dashboard.
 - **Gunicorn**: servidor WSGI para execução da aplicação.
 - **JavaScript (assets estáticos)**: validações client-side e suporte à proteção de integridade.
 

@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Erro - {{ error_title|default("Erro no sistema") }}</title>
+    <link rel="icon" href="{{ url_for('static', filename='img/logo.png') }}" type="image/png">
     {% if config.get('ENV') == 'production' %}
     <link rel="stylesheet" href="{{ url_for('static', filename='dist/css/tailwind.min.css') }}">
     {% else %}
@@ -15,11 +16,7 @@
 
     <style>
         body {
-            background-image: url('/static/img/Background.webp');
-            background-size: 100% 100%;
-            background-position: center;
-            background-repeat: no-repeat;
-            background-attachment: fixed;
+            background-color: #ffffff;
         }
 
         .error-container {

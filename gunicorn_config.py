@@ -1,6 +1,16 @@
 import multiprocessing
 import os
 
+
+def post_fork(server, worker):
+    """Descarta qualquer pool de conexões Postgres herdado do processo mestre
+    (preload_app=True importa a app antes do fork). Sem isso, todos os workers
+    compartilhariam os mesmos file descriptors de socket abertos no mestre,
+    corrompendo as conexões. Cada worker recria seu próprio pool sob demanda."""
+    import app.utils.db as db_module
+    db_module._pool = None
+
+
 bind = os.getenv("GUNICORN_BIND", "localhost:5500")
 workers = multiprocessing.cpu_count() * 2 + 1
 worker_class = "gthread"

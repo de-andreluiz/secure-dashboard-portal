@@ -23,6 +23,7 @@
     </script>
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; frame-src 'self' https://*.powerbi.com https://powerbi.com https://*.microsoft.com https://*.analysis.windows.net; script-src 'self' 'unsafe-inline' 'nonce-{{ request.csp_nonce }}' https://*.powerbi.com https://*.microsoft.com https://*.analysis.windows.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://*.powerbi.com https://*.microsoft.com https://*.analysis.windows.net;">
     <title>OXEN - {{ dashboard_nome }}</title>
+    <link rel="icon" href="{{ url_for('static', filename='img/logo.png') }}" type="image/png">
     <link rel="stylesheet" href="{{ url_for('static', filename='dist/css/tailwind.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/custom-fonts.css') }}">
     <link href="{{ url_for('static', filename='fonts/material-icons.css') }}" rel="stylesheet">
@@ -383,12 +384,6 @@
             }, 1000);
         })();
     </script>
-    
-    <!-- Script de guarda de integridade -->
-    <script src="{{ url_for('static', filename='dist/js/integrity_guard.min.js') }}" nonce="{{ request.csp_nonce }}"></script>
-    
-    <!-- Monitor de segurança -->
-    <script src="{{ url_for('static', filename='dist/js/monitor_security.min.js') }}" nonce="{{ request.csp_nonce }}"></script>
     
     <div id="security-alert" aria-live="assertive" class="fixed bottom-4 right-4 z-50"></div>
 </body>

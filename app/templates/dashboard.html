@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>OXEN Dashboards</title>
+    <link rel="icon" href="{{ url_for('static', filename='img/logo.png') }}" type="image/png">
     <!-- Registrar Service Worker no início -->
     <script nonce="{{ request.csp_nonce }}">
         // Bloquear DevTools via teclas
@@ -43,11 +44,7 @@
         }
 
         body {
-            background-image: url('/static/img/Background.webp');
-            background-size: 100% 100%;
-            background-position: center;
-            background-repeat: no-repeat;
-            background-attachment: fixed;
+            background-color: #ffffff;
         }
 
         .no-dashboards-container {
@@ -117,18 +114,61 @@
             object-fit: contain;
         }
 
+        .spin-on-hover {
+            transition: transform 0.6s ease;
+        }
+
+        .spin-on-hover:hover {
+            transform: rotate(360deg);
+        }
+
+        .header-title {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+        }
+
+        .header-logo {
+            width: 40px;
+            height: auto;
+        }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
         /* Animações removidas para carregamento mais rápido */
         .dashboard-header {
             animation: none;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            background-color: #ffffff;
+            border-radius: 0.5rem;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06);
             padding: 1rem 1.5rem;
         }
-        
+
         .dashboard-container {
-            padding: 2rem 0 0.75rem 0;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 2rem 1.5rem 0.75rem;
+        }
+
+        .cards-container {
+            grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
         }
 
         .dashboard-card {
             animation: none;
+            background-color: #ffffff;
+            border-radius: 0.5rem;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06);
+            text-align: center;
             transition: transform 0.2s ease, box-shadow 0.2s ease;
             padding: 1rem;
         }
@@ -314,29 +354,34 @@
 <body class="bg-gray-50">
     <div class="dashboard-container">
         <div class="dashboard-header">
-            <h1 class="font-display text-xl text-gray-800">Seus dashboards disponíveis</h1>
-            {% if nome_usuario %}
-            <div class="user-greeting">
-                <p class="text-base">Olá, {{ nome_usuario|e }}</p>
+            <div class="header-title">
+                <img src="{{ url_for('static', filename='img/logo.png') }}" alt="Logo" class="header-logo">
+                <h1 class="font-display text-xl text-gray-800">Seus dashboards disponíveis</h1>
             </div>
-            {% endif %}
-            
-            {% if is_admin %}
-            <div class="header-buttons">
-                <a href="{{ url_for('configuracao') }}" class="btn-configuracao" title="Configurações">
-                    <img src="{{ url_for('static', filename='img/icons/conf-icon.webp') }}" alt="Configurações" class="config-icon">
-                </a>
-                <a href="{{ url_for('logout') }}" class="btn-logout" title="Sair">
-                    <img src="{{ url_for('static', filename='img/icons/logout-icon.webp') }}" alt="Sair" class="logout-icon">
-                </a>
+            <div class="header-right">
+                {% if nome_usuario %}
+                <div class="user-greeting">
+                    <p class="text-base">Olá, {{ nome_usuario|e }}</p>
+                </div>
+                {% endif %}
+
+                {% if is_admin %}
+                <div class="header-buttons">
+                    <a href="{{ url_for('configuracao') }}" class="btn-configuracao" title="Configurações">
+                        <img src="{{ url_for('static', filename='img/icons/conf-icon.webp') }}" alt="Configurações" class="config-icon spin-on-hover">
+                    </a>
+                    <a href="{{ url_for('logout') }}" class="btn-logout" title="Sair">
+                        <img src="{{ url_for('static', filename='img/icons/logout-icon.webp') }}" alt="Sair" class="logout-icon">
+                    </a>
+                </div>
+                {% else %}
+                <div class="header-buttons">
+                    <a href="{{ url_for('logout') }}" class="btn-logout" title="Sair">
+                        <img src="{{ url_for('static', filename='img/icons/logout-icon.webp') }}" alt="Sair" class="logout-icon">
+                    </a>
+                </div>
+                {% endif %}
             </div>
-            {% else %}
-            <div class="header-buttons">
-                <a href="{{ url_for('logout') }}" class="btn-logout" title="Sair">
-                    <img src="{{ url_for('static', filename='img/icons/logout-icon.webp') }}" alt="Sair" class="logout-icon">
-                </a>
-            </div>
-            {% endif %}
         </div>
 
         {% if error %}
@@ -456,10 +501,6 @@
             }
         })();
     </script>
-    
-    <script src="{{ url_for('static', filename='dist/js/integrity_guard.min.js') }}" defer nonce="{{ request.csp_nonce }}"></script>
-    
-    <script src="{{ url_for('static', filename='dist/js/monitor_security.min.js') }}" defer nonce="{{ request.csp_nonce }}"></script>
     
     <div id="security-alert" aria-live="assertive" class="fixed bottom-4 right-4 z-50"></div>
 </body>

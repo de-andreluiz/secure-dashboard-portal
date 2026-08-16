@@ -151,19 +151,16 @@ def security_checks():
             origin.strip() for origin in allowed_origins_raw.split(",") if origin.strip()
         ]
         
-        if not origin and not referer:
-            pass
-        else:
-            origin_valid = False
-            for allowed in allowed_origins:
-                if origin == allowed or (referer and referer.startswith(allowed)):
-                    origin_valid = True
-                    break
-                    
-            if not origin_valid:
-                log_security_event(f"Solicitação com origem inválida: {origin} - {referer}", "WARNING")
-                abort(403, "Origem inválida")
-            
+        origin_valid = False
+        for allowed in allowed_origins:
+            if origin == allowed or (referer and referer.startswith(allowed)):
+                origin_valid = True
+                break
+
+        if not origin_valid:
+            log_security_event(f"Solicitação com origem inválida ou ausente: {origin!r} - {referer!r}", "WARNING")
+            abort(403, "Origem inválida")
+
     if request.method == 'POST' and request.headers.get('Content-Type', '').startswith('application/x-www-form-urlencoded'):
         content_length = request.headers.get('Content-Length', 0)
         try:
@@ -214,25 +211,25 @@ def add_security_headers(response):
     
     csp = (
         "default-src 'self'; "
-        f"script-src 'self' 'nonce-{nonce}' http://*.powerbi.com https://*.powerbi.com https://*.microsoft.com; "
-        "style-src 'self' 'unsafe-inline' http://fonts.googleapis.com https://fonts.googleapis.com; "
-        "img-src 'self' data: http://*.powerbi.com https://*.powerbi.com https://*.microsoft.com; "
-        "font-src 'self' http://fonts.gstatic.com https://fonts.gstatic.com; "
-        "connect-src 'self' http://*.powerbi.com https://*.powerbi.com https://*.microsoft.com; "
-        "frame-src 'self' http://*.powerbi.com https://*.powerbi.com https://*.microsoft.com; "
+        f"script-src 'self' 'nonce-{nonce}' https://*.powerbi.com https://*.microsoft.com; "
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+        "img-src 'self' data: https://*.powerbi.com https://*.microsoft.com; "
+        "font-src 'self' https://fonts.gstatic.com; "
+        "connect-src 'self' https://*.powerbi.com https://*.microsoft.com; "
+        "frame-src 'self' https://*.powerbi.com https://*.microsoft.com; "
         "frame-ancestors 'self'; "
         "form-action 'self'; "
         "base-uri 'self'; "
         "object-src 'none'; "
         "block-all-mixed-content; "
-        "/* upgrade-insecure-requests desativado para permitir HTTP */"
+        "upgrade-insecure-requests;"
     )
-    
+
     response.headers['Content-Security-Policy'] = csp
     response.headers['X-Content-Type-Options'] = 'nosniff'
     response.headers['X-Frame-Options'] = 'SAMEORIGIN'
     response.headers['X-XSS-Protection'] = '1; mode=block'
-   
+    response.headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
     response.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
     
     response.headers['Permissions-Policy'] = (
